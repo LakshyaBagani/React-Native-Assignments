@@ -23,3 +23,11 @@ npx tsc --noEmit
 Home introduces CampusStore and North Campus, with an uncontrolled search field and a scrollable “Shop by Category” introduction. The existing Expo Router tabs provide the Home and Explore screens.
 
 [Home screenshot](submissions/assignment-1/home.png) · [Search screenshot](submissions/assignment-1/search.png) · [Demo](submissions/assignment-1/demo.mp4)
+
+## Assignment 2
+
+Search now shows a trimmed preview and a clear button. Five reusable category cards come from the local `Category[]` catalog. Tapping a card shows its category name in an alert.
+
+[Category grid screenshot](submissions/assignment-2/home.png) · [Search preview screenshot](submissions/assignment-2/search.png) · [Demo](submissions/assignment-2/demo.mp4)
+
+[Photography credits](assets/campusstore/credits.md)
