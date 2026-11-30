@@ -1,27 +1,34 @@
 import { Link, Stack, useLocalSearchParams } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import ProductCard from '@/components/ProductCard';
 import { colors, headingFont, maxContentWidth } from '@/constants/theme';
 import { categories } from '@/data/categories';
+import { products, type Product } from '@/data/products';
+import { Alert } from '@/utils/alert';
 
 export default function CategoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const category = categories.find((item) => item.id === id);
+  const categoryProducts = products.filter((product) => product.categoryId === id);
+
+  function handleAdd(product: Product) {
+    Alert.alert(product.name, 'Cart is coming soon.');
+  }
 
   return (
     <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: category?.name ?? 'Category' }} />
-      <View style={styles.content}>
-        {category ? (
-          <>
-            <Text style={styles.title} accessibilityRole="header">{category.name}</Text>
-            <View style={styles.message}>
-              <Text style={styles.messageTitle}>Products coming next</Text>
-              <Text style={styles.messageText}>This shelf opens in the next assignment.</Text>
-            </View>
-          </>
-        ) : (
+      {category ? (
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={styles.title} accessibilityRole="header">{category.name}</Text>
+          {categoryProducts.map((product) => (
+            <ProductCard key={product.id} product={product} onAdd={handleAdd} />
+          ))}
+        </ScrollView>
+      ) : (
+        <View style={styles.content}>
           <View style={styles.message}>
             <Text style={styles.messageTitle} accessibilityRole="header">Category not found</Text>
             <Text style={styles.messageText}>This shelf isn’t in the CampusStore catalog.</Text>
@@ -31,8 +38,8 @@ export default function CategoryScreen() {
               </Pressable>
             </Link>
           </View>
-        )}
-      </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 }

@@ -37,3 +37,9 @@ Search now shows a trimmed preview and a clear button. Five reusable category ca
 Home opens `/category/[id]` in the root Stack and keeps Home and Explore in tabs. The detail screen looks up the category by ID and gives unknown IDs a way back to Home.
 
 [Category screenshot](submissions/assignment-3/category.png) · [Invalid category screenshot](submissions/assignment-3/invalid.png) · [Demo](submissions/assignment-3/demo.mp4)
+
+## Assignment 4
+
+Ten products belong to four stocked categories. The category screen filters products by `categoryId` and renders them in a ScrollView using reusable `ProductCard` components. **ADD** shows the product name and a cart-coming-soon alert.
+
+[Product list screenshot](submissions/assignment-4/catalog.png) · [ADD alert screenshot](submissions/assignment-4/alert.png) · [Demo](submissions/assignment-4/demo.mp4)
