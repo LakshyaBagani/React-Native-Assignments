@@ -1,320 +1,219 @@
-
-import React, { useState } from 'react';
-
-import {
-  View,
-  Text as RNText,
-  TextInput,
-  StyleSheet,
-  Pressable,
-  Keyboard,
-  ScrollView,
-  Alert,
-} from 'react-native';
-
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import CategoryCard from '@/components/CategoryCard';
-import { categories, type Category } from '@/data/categories';
-
-import {useRouter} from 'expo-router'
-
+import { colors, headingFont, maxContentWidth } from '@/constants/theme';
 
 export default function HomeScreen() {
-   const router = useRouter()
-
-
-  // Search state
-  const [searchQuery, setSearchQuery] = useState('');
-
-  // Clear search input
-  const clearSearch = () => {
-    setSearchQuery('');
-  };
-
-  // Handle category press
-  const handleCategoryPress = (category: Category) => {
-     router.push({
-        pathname : '/category/[id]',
-        params : {id : category.id}
-     })
-  }; 
-
   return (
-    <SafeAreaView style={styles.container}>
-
-      {/* DELIVERY HEADER */}
-      <View style={styles.header}>
-
-        <View style={styles.topRow}>
-          <View style={styles.brandContainer}>
-            <RNText style={styles.brand}>
-              QUICKKART
-            </RNText>
-
-            <RNText style={styles.deliveryTime}>
-              Delivery in 10 minutes
-            </RNText>
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <View style={styles.brandRow}>
+            <View style={styles.brandMark} accessible={false}>
+              <View style={styles.bookPage} />
+              <View style={styles.bookPage} />
+            </View>
+            <Text style={styles.brand}>CampusStore</Text>
           </View>
-
-          <View style={styles.profileIcon}>
-            <RNText style={styles.profileEmoji}>
-              👤
-            </RNText>
+          <View style={styles.location}>
+            <View style={styles.locationDot} />
+            <Text style={styles.locationText}>North Campus</Text>
           </View>
         </View>
 
-        <View style={styles.locationRow}>
-          <RNText style={styles.locationIcon}>
-            📍
-          </RNText>
-
-          <View style={styles.locationDetails}>
-            <RNText style={styles.locationTitle}>
-              Home ▼
-            </RNText>
-
-            <RNText style={styles.address}>
-              Electronic City, Bengaluru
-            </RNText>
-          </View>
+        <View style={styles.hero}>
+          <View style={styles.heroArch} />
+          <View style={[styles.heroArch, styles.innerArch]} />
+          <Text style={styles.heroTitle} accessibilityRole="header">
+            Ready for your next class?
+          </Text>
+          <Text style={styles.heroText}>The little things that get you through the day.</Text>
         </View>
-      </View>
 
-      {/* SEARCH SECTION */}
-      <View style={styles.searchSection}>
-        <View style={styles.searchContainer}>
-
-          <RNText style={styles.searchIcon}>
-            🔍
-          </RNText>
-
+        <View style={styles.search}>
+          <View style={styles.searchIcon}>
+            <View style={styles.searchRing} />
+            <View style={styles.searchHandle} />
+          </View>
           <TextInput
             style={styles.searchInput}
-            placeholder="Search for milk, bread, fruits..."
-            placeholderTextColor="#9CA3AF"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            autoCorrect={false}
+            placeholder="Try notebooks or snacks"
+            placeholderTextColor={colors.muted}
+            accessibilityLabel="Search campus essentials"
             autoCapitalize="none"
+            autoCorrect={false}
             returnKeyType="search"
-            accessibilityLabel="Search products"
-            onSubmitEditing={() => Keyboard.dismiss()}
           />
-
-          {searchQuery.length > 0 && (
-            <Pressable
-              onPress={clearSearch}
-              style={styles.clearButton}
-              accessibilityRole="button"
-              accessibilityLabel="Clear search"
-            >
-              <RNText style={styles.clearText}>
-                ✕
-              </RNText>
-            </Pressable>
-          )}
         </View>
 
-        {searchQuery.trim().length > 0 && (
-          <RNText style={styles.searchPreview}>
-            Searching for: {searchQuery}
-          </RNText>
-        )}
-      </View>
-
-      {/* SCROLLABLE MAIN CONTENT */}
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-
-        {/* CATEGORY SECTION */}
-        <View style={styles.categorySection}>
-
-          <RNText style={styles.sectionTitle}>
-            Shop by Category
-          </RNText>
-
-          <View style={styles.categoryGrid}>
-            {categories.map((category) => (
-              <View
-                key={category.id}
-                style={styles.categoryWrapper}
-              >
-                <CategoryCard
-                  category={category}
-                  onPress={handleCategoryPress}
-                />
-              </View>
-            ))}
-          </View>
-
+        <View style={styles.categories}>
+          <Text style={styles.sectionTitle} accessibilityRole="header">Shop by Category</Text>
+          <Text style={styles.sectionText}>Find what you need for class, breaks and campus life.</Text>
         </View>
-
       </ScrollView>
-
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.paper,
   },
-
-  // DELIVERY HEADER
+  content: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: maxContentWidth,
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 28,
+  },
   header: {
-    backgroundColor: '#FACC15',
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 24,
-  },
-
-  topRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 20,
+  },
+  brandRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 9,
   },
-
-  brandContainer: {
-    flex: 1,
-  },
-
-  brand: {
-    fontSize: 14,
-    fontWeight: '800',
-    letterSpacing: 1,
-    color: '#18181B',
-  },
-
-  deliveryTime: {
-    fontSize: 23,
-    fontWeight: 'bold',
-    color: '#18181B',
-    marginTop: 4,
-  },
-
-  profileIcon: {
-    width: 45,
-    height: 45,
-    borderRadius: 25,
-    backgroundColor: '#FFFFFF',
+  brandMark: {
+    width: 34,
+    height: 34,
+    borderRadius: 9,
+    backgroundColor: colors.pine,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 8,
+    gap: 2,
   },
-
-  profileEmoji: {
-    fontSize: 24,
+  bookPage: {
+    width: 7,
+    height: 12,
+    borderRadius: 2,
+    backgroundColor: colors.lime,
   },
-
-  locationRow: {
+  brand: {
+    color: colors.ink,
+    fontSize: 21,
+    fontWeight: '800',
+    letterSpacing: -0.7,
+  },
+  location: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 18,
-  },
-
-  locationIcon: {
-    fontSize: 22,
-    marginRight: 8,
-  },
-
-  locationDetails: {
-    flex: 1,
-  },
-
-  locationTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#18181B',
-  },
-
-  address: {
-    fontSize: 13,
-    color: '#3F3F46',
-    marginTop: 2,
-  },
-
-  // SEARCH SECTION
-  searchSection: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 8,
-  },
-
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F3F4F6',
+    gap: 6,
+    borderColor: colors.border,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 12,
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  locationDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.pine,
+  },
+  locationText: {
+    color: colors.pine,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  hero: {
+    backgroundColor: colors.pine,
+    borderRadius: 22,
+    overflow: 'hidden',
+    padding: 21,
+    gap: 10,
+  },
+  heroArch: {
+    position: 'absolute',
+    right: -28,
+    bottom: -66,
+    width: 140,
+    height: 202,
+    borderRadius: 70,
+    borderColor: '#53705D',
+    borderWidth: 1,
+    transform: [{ rotate: '25deg' }],
+  },
+  innerArch: {
+    right: -12,
+    bottom: -75,
+    width: 106,
+    height: 190,
+    borderRadius: 53,
+  },
+  heroTitle: {
+    fontFamily: headingFont,
+    color: colors.lime,
+    fontSize: 44,
+    lineHeight: 45,
+    letterSpacing: -1.4,
+    maxWidth: 310,
+  },
+  heroText: {
+    color: colors.surface,
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 52,
+    marginTop: 14,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 14,
     paddingHorizontal: 14,
-    height: 52,
+    backgroundColor: colors.surface,
   },
-
   searchIcon: {
-    fontSize: 19,
-    marginRight: 10,
+    width: 18,
+    height: 19,
   },
-
+  searchRing: {
+    width: 13,
+    height: 13,
+    borderColor: colors.pine,
+    borderWidth: 1.6,
+    borderRadius: 7,
+  },
+  searchHandle: {
+    position: 'absolute',
+    left: 11,
+    top: 12,
+    width: 7,
+    height: 1.6,
+    borderRadius: 1,
+    backgroundColor: colors.pine,
+    transform: [{ rotate: '45deg' }],
+  },
   searchInput: {
     flex: 1,
+    color: colors.ink,
     fontSize: 15,
-    color: '#18181B',
-    paddingVertical: 0,
+    paddingVertical: 13,
   },
-
-  clearButton: {
-    padding: 8,
-    marginLeft: 4,
+  categories: {
+    marginTop: 23,
+    gap: 5,
   },
-
-  clearText: {
-    fontSize: 16,
-    color: '#6B7280',
-  },
-
-  searchPreview: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginTop: 12,
-  },
-
-  // SCROLL VIEW
-  scrollView: {
-    flex: 1,
-  },
-
-  scrollContent: {
-    paddingBottom: 30,
-  },
-
-  // CATEGORY SECTION
-  categorySection: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-  },
-
   sectionTitle: {
-    fontSize: 21,
-    fontWeight: 'bold',
-    color: '#18181B',
-    marginBottom: 18,
+    color: colors.ink,
+    fontFamily: headingFont,
+    fontSize: 30,
+    letterSpacing: -0.5,
   },
-
-  categoryGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    rowGap: 20,
-  },
-
-  categoryWrapper: {
-    width: '33.3333%',
-    paddingHorizontal: 6,
+  sectionText: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 20,
   },
 });
