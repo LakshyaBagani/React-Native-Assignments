@@ -31,3 +31,9 @@ Search now shows a trimmed preview and a clear button. Five reusable category ca
 [Category grid screenshot](submissions/assignment-2/home.png) · [Search preview screenshot](submissions/assignment-2/search.png) · [Demo](submissions/assignment-2/demo.mp4)
 
 [Photography credits](assets/campusstore/credits.md)
+
+## Assignment 3
+
+Home opens `/category/[id]` in the root Stack and keeps Home and Explore in tabs. The detail screen looks up the category by ID and gives unknown IDs a way back to Home.
+
+[Category screenshot](submissions/assignment-3/category.png) · [Invalid category screenshot](submissions/assignment-3/invalid.png) · [Demo](submissions/assignment-3/demo.mp4)

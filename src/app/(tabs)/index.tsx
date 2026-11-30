@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -6,14 +7,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import CategoryCard from '@/components/CategoryCard';
 import { colors, headingFont, maxContentWidth } from '@/constants/theme';
 import { categories, type Category } from '@/data/categories';
-import { Alert } from '@/utils/alert';
 
 export default function HomeScreen() {
+  const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const trimmedQuery = searchQuery.trim();
 
   function handleCategoryPress(category: Category) {
-    Alert.alert(category.name, 'Category browsing is coming in the next assignment.');
+    router.push({ pathname: '/category/[id]', params: { id: category.id } });
   }
 
   return (
