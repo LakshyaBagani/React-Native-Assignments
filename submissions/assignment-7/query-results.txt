@@ -1,0 +1,222 @@
+# Assignment 7 test evidence: seed checks and query exercises
+# Local Supabase project, captured 2026-12-12T16:30Z
+# Seed: database/seed.sql was run in the SQL Editor, then run a second time to confirm it adds no duplicates.
+# Manual insert: Laundry Basket (Room essentials) was added with Table Editor > Insert row (see demo.mp4).
+
+## Seed rerun adds nothing
+ categories_before | products_before 
+-------------------+-----------------
+                 5 |              16
+(1 row)
+
+ categories_after | products_after 
+------------------+----------------
+                5 |             16
+(1 row)
+
+## Duplicate check: no product name repeats within a category
+ category | product | count 
+----------+---------+-------
+(0 rows)
+
+## database/queries.sql
+# The Grid Notebook image update first ran in the SQL Editor during demo.mp4,
+# replacing the seeded Spiralblock-aufgeschlagen.jpg photo. In this rerun,
+# query 8 already shows the new URL and query 9 writes the same value again.
+# The UPDATE still touches exactly one row.
+select id, name, image, created_at
+from public.category
+order by id;
+ id |      name       |                                                                                       image                                                                                        |          created_at           
+----+-----------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-------------------------------
+ 21 | Stationery      | https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/Colouring_pencils.jpg/500px-Colouring_pencils.jpg                                                                         | 2026-12-12 16:23:34.179268+00
+ 22 | Study snacks    | https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Bowl_of_Cashews_and_Almonds_%2848140118636%29.jpg/500px-Bowl_of_Cashews_and_Almonds_%2848140118636%29.jpg                 | 2026-12-12 16:23:34.179268+00
+ 23 | Study gear      | https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/Wireless_computer_keyboard_with_mouse_an_USB_receiver.jpg/500px-Wireless_computer_keyboard_with_mouse_an_USB_receiver.jpg | 2026-12-12 16:23:34.179268+00
+ 24 | Drinkware       | https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Polar_Bottle%C2%AE_Insulated_Bottles.JPG/500px-Polar_Bottle%C2%AE_Insulated_Bottles.JPG                                   | 2026-12-12 16:23:34.179268+00
+ 25 | Room essentials | https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Warsaw_Sunrise_%28Unsplash%29.jpg/500px-Warsaw_Sunrise_%28Unsplash%29.jpg                                                 | 2026-12-12 16:23:34.179268+00
+(5 rows)
+
+select id, name, category_id, quantity, price, stock, is_available
+from public.products
+order by id;
+ id |           name            | category_id |      quantity       |  price  | stock | is_available 
+----+---------------------------+-------------+---------------------+---------+-------+--------------
+ 26 | Four-Colour Ballpoint Pen |          21 | 1 pen               |   45.00 |    90 | t
+ 27 | Sticky Note Pad           |          21 | 80 sheets           |   49.00 |   120 | t
+ 28 | Colour Pencil Set         |          21 | 6 pencils           |   89.00 |    35 | t
+ 29 | Grid Notebook             |          21 | 120 graph pages     |  149.00 |    40 | t
+ 30 | Lecture Notebook          |          21 | 160 ruled pages     |  129.00 |    60 | t
+ 31 | Oat Granola Bar           |          22 | 1 bar, 40 g         |   35.00 |    80 | t
+ 32 | Dark Chocolate Squares    |          22 | 40 g pack           |   65.00 |    45 | t
+ 33 | Roasted Almonds           |          22 | 45 g pouch          |   79.00 |    50 | t
+ 34 | Scientific Calculator     |          23 | 1 calculator        |  695.00 |    20 | t
+ 35 | Compact Wireless Mouse    |          23 | 1 mouse             |  499.00 |    15 | t
+ 36 | Over-Ear Headphones       |          23 | 1 pair              | 1299.00 |     8 | t
+ 37 | Steel Travel Mug          |          24 | 350 ml              |  599.00 |    18 | t
+ 38 | Steel Water Bottle        |          24 | 650 ml              |  479.00 |    25 | t
+ 39 | Cotton Bath Towel         |          25 | 70 × 140 cm         |  349.00 |    30 | t
+ 40 | LED Desk Lamp             |          25 | 1 rechargeable lamp |  899.00 |    12 | t
+ 41 | Laundry Basket            |          25 | 45 L                |  299.00 |    10 | t
+(16 rows)
+
+select p.id, p.name, p.quantity, p.price
+from public.products as p
+where p.category_id = (select c.id from public.category as c where c.name = 'Stationery')
+order by p.name;
+ id |           name            |    quantity     | price  
+----+---------------------------+-----------------+--------
+ 28 | Colour Pencil Set         | 6 pencils       |  89.00
+ 26 | Four-Colour Ballpoint Pen | 1 pen           |  45.00
+ 29 | Grid Notebook             | 120 graph pages | 149.00
+ 30 | Lecture Notebook          | 160 ruled pages | 129.00
+ 27 | Sticky Note Pad           | 80 sheets       |  49.00
+(5 rows)
+
+select id, name, price
+from public.products
+where name ilike '%note%'
+order by name;
+ id |       name       | price  
+----+------------------+--------
+ 29 | Grid Notebook    | 149.00
+ 30 | Lecture Notebook | 129.00
+ 27 | Sticky Note Pad  |  49.00
+(3 rows)
+
+select id, name, price
+from public.products
+where price < 100
+order by price asc, name;
+ id |           name            | price 
+----+---------------------------+-------
+ 31 | Oat Granola Bar           | 35.00
+ 26 | Four-Colour Ballpoint Pen | 45.00
+ 27 | Sticky Note Pad           | 49.00
+ 32 | Dark Chocolate Squares    | 65.00
+ 33 | Roasted Almonds           | 79.00
+ 28 | Colour Pencil Set         | 89.00
+(6 rows)
+
+select id, name, price
+from public.products
+order by price asc, name;
+ id |           name            |  price  
+----+---------------------------+---------
+ 31 | Oat Granola Bar           |   35.00
+ 26 | Four-Colour Ballpoint Pen |   45.00
+ 27 | Sticky Note Pad           |   49.00
+ 32 | Dark Chocolate Squares    |   65.00
+ 33 | Roasted Almonds           |   79.00
+ 28 | Colour Pencil Set         |   89.00
+ 30 | Lecture Notebook          |  129.00
+ 29 | Grid Notebook             |  149.00
+ 41 | Laundry Basket            |  299.00
+ 39 | Cotton Bath Towel         |  349.00
+ 38 | Steel Water Bottle        |  479.00
+ 35 | Compact Wireless Mouse    |  499.00
+ 37 | Steel Travel Mug          |  599.00
+ 34 | Scientific Calculator     |  695.00
+ 40 | LED Desk Lamp             |  899.00
+ 36 | Over-Ear Headphones       | 1299.00
+(16 rows)
+
+select p.id, p.name as product, c.name as category, p.price
+from public.products as p
+join public.category as c on c.id = p.category_id
+order by c.name, p.name;
+ id |          product          |    category     |  price  
+----+---------------------------+-----------------+---------
+ 37 | Steel Travel Mug          | Drinkware       |  599.00
+ 38 | Steel Water Bottle        | Drinkware       |  479.00
+ 39 | Cotton Bath Towel         | Room essentials |  349.00
+ 41 | Laundry Basket            | Room essentials |  299.00
+ 40 | LED Desk Lamp             | Room essentials |  899.00
+ 28 | Colour Pencil Set         | Stationery      |   89.00
+ 26 | Four-Colour Ballpoint Pen | Stationery      |   45.00
+ 29 | Grid Notebook             | Stationery      |  149.00
+ 30 | Lecture Notebook          | Stationery      |  129.00
+ 27 | Sticky Note Pad           | Stationery      |   49.00
+ 35 | Compact Wireless Mouse    | Study gear      |  499.00
+ 36 | Over-Ear Headphones       | Study gear      | 1299.00
+ 34 | Scientific Calculator     | Study gear      |  695.00
+ 32 | Dark Chocolate Squares    | Study snacks    |   65.00
+ 31 | Oat Granola Bar           | Study snacks    |   35.00
+ 33 | Roasted Almonds           | Study snacks    |   79.00
+(16 rows)
+
+select c.id, c.name as category, count(p.id) as products
+from public.category as c
+left join public.products as p on p.category_id = c.id
+group by c.id, c.name
+order by c.id;
+ id |    category     | products 
+----+-----------------+----------
+ 21 | Stationery      |        5
+ 22 | Study snacks    |        3
+ 23 | Study gear      |        3
+ 24 | Drinkware       |        2
+ 25 | Room essentials |        3
+(5 rows)
+
+select p.id, p.name, p.category_id
+from public.products as p
+left join public.category as c on c.id = p.category_id
+where c.id is null;
+ id | name | category_id 
+----+------+-------------
+(0 rows)
+
+select p.id, p.name, p.image
+from public.products as p
+join public.category as c on c.id = p.category_id
+where c.name = 'Stationery' and p.name = 'Grid Notebook';
+ id |     name      |                                                                                                image                                                                                                 
+----+---------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ 29 | Grid Notebook | https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Graph-ruled_composition_book%2C_4_squares_per_inch%2C_80_pages.jpg/500px-Graph-ruled_composition_book%2C_4_squares_per_inch%2C_80_pages.jpg
+(1 row)
+
+update public.products
+set image = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Graph-ruled_composition_book%2C_4_squares_per_inch%2C_80_pages.jpg/500px-Graph-ruled_composition_book%2C_4_squares_per_inch%2C_80_pages.jpg'
+where id = (
+  select p.id
+  from public.products as p
+  join public.category as c on c.id = p.category_id
+  where c.name = 'Stationery' and p.name = 'Grid Notebook'
+)
+returning id, name, image;
+ id |     name      |                                                                                                image                                                                                                 
+----+---------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ 29 | Grid Notebook | https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Graph-ruled_composition_book%2C_4_squares_per_inch%2C_80_pages.jpg/500px-Graph-ruled_composition_book%2C_4_squares_per_inch%2C_80_pages.jpg
+(1 row)
+
+UPDATE 1
+select p.id, p.name, p.image
+from public.products as p
+where p.image like '%Graph-ruled_composition_book%';
+ id |     name      |                                                                                                image                                                                                                 
+----+---------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ 29 | Grid Notebook | https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Graph-ruled_composition_book%2C_4_squares_per_inch%2C_80_pages.jpg/500px-Graph-ruled_composition_book%2C_4_squares_per_inch%2C_80_pages.jpg
+(1 row)
+
+begin;
+BEGIN
+insert into public.category (name, image)
+values ('Exam week kits', 'https://placehold.co/500x300/png?text=Exam+week+kits');
+INSERT 0 1
+select c.name as category, count(p.id) as products
+from public.category as c
+left join public.products as p on p.category_id = c.id
+group by c.id, c.name
+order by c.id;
+    category     | products 
+-----------------+----------
+ Stationery      |        5
+ Study snacks    |        3
+ Study gear      |        3
+ Drinkware       |        2
+ Room essentials |        3
+ Exam week kits  |        0
+(6 rows)
+
+rollback;
+ROLLBACK
