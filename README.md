@@ -24,15 +24,57 @@ Each tag points to the app, screenshots and demo for that assignment.
 
 | Milestone | What changed | Screenshots | Demo |
 | --- | --- | --- | --- |
-| [Assignment 1](https://github.com/lakshyabagani-prog/campusstore-mobile/tree/assignment-1) | Built the branded Home shell, safe-area layout and uncontrolled search field. | [Home](submissions/assignment-1/home.png) · [Search](submissions/assignment-1/search.png) | [Video](submissions/assignment-1/demo.mp4) |
-| [Assignment 2](https://github.com/lakshyabagani-prog/campusstore-mobile/tree/assignment-2) | Added controlled search, the clear button and five data-driven category cards with tap alerts. | [Home grid](submissions/assignment-2/home.png) · [Search preview](submissions/assignment-2/search.png) | [Video](submissions/assignment-2/demo.mp4) |
-| [Assignment 3](https://github.com/lakshyabagani-prog/campusstore-mobile/tree/assignment-3) | Added a root Stack and the dynamic category route with an invalid-ID screen. | [Category](submissions/assignment-3/category.png) · [Invalid ID](submissions/assignment-3/invalid.png) | [Video](submissions/assignment-3/demo.mp4) |
-| [Assignment 4](https://github.com/lakshyabagani-prog/campusstore-mobile/tree/assignment-4) | Added ten typed products, category filtering, reusable product cards and product-specific ADD alerts. | [Catalog](submissions/assignment-4/catalog.png) · [ADD alert](submissions/assignment-4/alert.png) | [Video](submissions/assignment-4/demo.mp4) |
-| [Assignment 5](https://github.com/lakshyabagani-prog/campusstore-mobile/tree/assignment-5) | Replaced the product ScrollView with a two-column FlatList, item count and empty state. | [Product grid](submissions/assignment-5/catalog.png) · [Empty shelf](submissions/assignment-5/empty.png) | [Video](submissions/assignment-5/demo.mp4) |
+| [Assignment 1](https://github.com/LakshyaBagani/React-Native-Assignments/tree/assignment-1) | Built the branded Home shell, safe-area layout and uncontrolled search field. | [Home](submissions/assignment-1/home.png) · [Search](submissions/assignment-1/search.png) | [Video](submissions/assignment-1/demo.mp4) |
+| [Assignment 2](https://github.com/LakshyaBagani/React-Native-Assignments/tree/assignment-2) | Added controlled search, the clear button and five data-driven category cards with tap alerts. | [Home grid](submissions/assignment-2/home.png) · [Search preview](submissions/assignment-2/search.png) | [Video](submissions/assignment-2/demo.mp4) |
+| [Assignment 3](https://github.com/LakshyaBagani/React-Native-Assignments/tree/assignment-3) | Added a root Stack and the dynamic category route with an invalid-ID screen. | [Category](submissions/assignment-3/category.png) · [Invalid ID](submissions/assignment-3/invalid.png) | [Video](submissions/assignment-3/demo.mp4) |
+| [Assignment 4](https://github.com/LakshyaBagani/React-Native-Assignments/tree/assignment-4) | Added ten typed products, category filtering, reusable product cards and product-specific ADD alerts. | [Catalog](submissions/assignment-4/catalog.png) · [ADD alert](submissions/assignment-4/alert.png) | [Video](submissions/assignment-4/demo.mp4) |
+| [Assignment 5](https://github.com/LakshyaBagani/React-Native-Assignments/tree/assignment-5) | Replaced the product ScrollView with a two-column FlatList, item count and empty state. | [Product grid](submissions/assignment-5/catalog.png) · [Empty shelf](submissions/assignment-5/empty.png) | [Video](submissions/assignment-5/demo.mp4) |
+| [Assignment 6](https://github.com/LakshyaBagani/React-Native-Assignments/tree/assignment-6) | Added the Supabase schema: `category` and `products` with identity keys, a restricting foreign key, price and HTTPS checks, and RLS on both tables. The app still uses its local arrays. | [Schema](submissions/assignment-6/schema.png) · [Constraint test](submissions/assignment-6/constraints.png) | [Video](submissions/assignment-6/demo.mp4) |
+
+Week 3 test output is saved as text next to each milestone's screenshots, for example [schema-checks.txt](submissions/assignment-6/schema-checks.txt).
 
 ## Screenshots
 
 <img src="submissions/assignment-2/home.png" alt="CampusStore Home with category cards" width="230"> <img src="submissions/assignment-5/catalog.png" alt="Stationery showing four items in a two-column product grid" width="230">
+
+## Catalogue database
+
+The catalogue is moving to Supabase, a hosted PostgreSQL service. [schema.sql](database/schema.sql) creates two tables in the `public` schema.
+
+```mermaid
+erDiagram
+    category ||--o{ products : "has many"
+    category {
+        bigint id PK "generated identity"
+        text name "not null, unique"
+        text image "not null, https only"
+        timestamptz created_at "default now()"
+    }
+    products {
+        bigint id PK "generated identity"
+        bigint category_id FK "not null"
+        text name "not null"
+        text quantity "pack size, not null"
+        numeric price "numeric(10,2), >= 0"
+        text image "not null, https only"
+        integer stock "default 0, >= 0"
+        boolean is_available "default true"
+        timestamptz created_at "default now()"
+    }
+```
+
+One category has many products, and each product belongs to exactly one category. `products.category_id` is a foreign key to `category.id`, so a product can't point at a shelf that doesn't exist. `ON DELETE RESTRICT` blocks deleting a category while it still has products, and `ON UPDATE CASCADE` keeps references correct if a category's id changes. An index on `products.category_id` serves the per-category product query.
+
+Price is `numeric(10,2)` with a `price >= 0` check, so it sorts and compares as a number and never stores a ₹ symbol. `quantity` is the pack size shown to students, such as “160 ruled pages”. It is separate from `stock`, the units on hand. Both tables have Row Level Security enabled. With RLS on and no policies, the app's public key can read nothing until read policies are added.
+
+### Set up the database
+
+1. Create a Supabase project. Keep the database password private.
+2. In **Data API** settings, keep the Data API on and leave automatic exposure of new tables off.
+3. Open the **SQL Editor** and run [database/schema.sql](database/schema.sql) once. It fails rather than creating the tables a second time.
+4. Run [database/tests/schema-checks.sql](database/tests/schema-checks.sql). Every row should read PASS. The test rolls back, so it leaves no data behind.
+
+The same files run against a local Supabase stack. With Docker running, `npx supabase start` starts the project in [supabase/](supabase/), and `psql` can apply each file to the local database it prints.
 
 ## Navigation
 
