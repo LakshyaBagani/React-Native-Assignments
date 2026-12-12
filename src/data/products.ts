@@ -1,3 +1,4 @@
+// Temporary (Assignment 9): categoryId values match the seeded Supabase category ids.
 export type Product = {
   id: string;
   categoryId: string;
@@ -10,7 +11,7 @@ export type Product = {
 export const products: Product[] = [
   {
     id: 'lecture-notebook',
-    categoryId: 'stationery',
+    categoryId: '21',
     name: 'Lecture Notebook',
     price: 129,
     quantity: '160 ruled pages',
@@ -18,7 +19,7 @@ export const products: Product[] = [
   },
   {
     id: 'graph-notebook',
-    categoryId: 'stationery',
+    categoryId: '21',
     name: 'Grid Notebook',
     price: 149,
     quantity: '120 graph pages',
@@ -26,7 +27,7 @@ export const products: Product[] = [
   },
   {
     id: 'pencil-set',
-    categoryId: 'stationery',
+    categoryId: '21',
     name: 'Colour Pencil Set',
     price: 89,
     quantity: '6 pencils',
@@ -34,7 +35,7 @@ export const products: Product[] = [
   },
   {
     id: 'sticky-notes',
-    categoryId: 'stationery',
+    categoryId: '21',
     name: 'Sticky Note Pad',
     price: 49,
     quantity: '80 sheets',
@@ -42,7 +43,7 @@ export const products: Product[] = [
   },
   {
     id: 'almonds',
-    categoryId: 'snacks',
+    categoryId: '22',
     name: 'Roasted Almonds',
     price: 79,
     quantity: '45 g pouch',
@@ -50,7 +51,7 @@ export const products: Product[] = [
   },
   {
     id: 'dark-chocolate',
-    categoryId: 'snacks',
+    categoryId: '22',
     name: 'Dark Chocolate Squares',
     price: 65,
     quantity: '40 g pack',
@@ -58,7 +59,7 @@ export const products: Product[] = [
   },
   {
     id: 'headphones',
-    categoryId: 'study-gear',
+    categoryId: '23',
     name: 'Over-Ear Headphones',
     price: 1299,
     quantity: '1 pair',
@@ -66,7 +67,7 @@ export const products: Product[] = [
   },
   {
     id: 'wireless-mouse',
-    categoryId: 'study-gear',
+    categoryId: '23',
     name: 'Compact Wireless Mouse',
     price: 499,
     quantity: '1 mouse',
@@ -74,7 +75,7 @@ export const products: Product[] = [
   },
   {
     id: 'water-bottle',
-    categoryId: 'drinkware',
+    categoryId: '24',
     name: 'Steel Water Bottle',
     price: 479,
     quantity: '650 ml',
@@ -82,7 +83,7 @@ export const products: Product[] = [
   },
   {
     id: 'travel-mug',
-    categoryId: 'drinkware',
+    categoryId: '24',
     name: 'Steel Travel Mug',
     price: 599,
     quantity: '350 ml',

@@ -1,0 +1,39 @@
+# Assignment 9 test evidence: live categories on Home
+
+Environment: Expo SDK 58 in Expo Go, iPhone 17e simulator (iOS 27.2), Node 22.23.
+Backend: local Supabase project from Assignments 6–8, Data API at http://127.0.0.1:54321.
+.env held EXPO_PUBLIC_SUPABASE_URL and the publishable key. It is git-ignored and not committed.
+
+## Static checks
+
+$ npx tsc --noEmit
+(no errors)
+
+$ npx expo lint
+(no problems)
+
+## Request made by HomeScreen
+
+supabase.from('category').select('id, name, image').order('id', { ascending: true })
+-> GET /rest/v1/category?select=id,name,image&order=id.asc   (apikey: publishable key)
+-> 200 with 5 rows. Ids 21–25 arrive as numbers and are stored as the strings '21'–'25'.
+
+## Scenarios (screenshots and demo.mp4 in this folder)
+
+| # | Scenario | Steps | Result |
+|---|---|---|---|
+| 1 | Live categories | Launch the app | "Loading categories…", then Stationery, Study snacks, Study gear, Drinkware and Room essentials with their Wikimedia photos (home.png) |
+| 2 | Database edit appears without a source change | Run `update public.category set name = 'Bottles & Mugs' where name = 'Drinkware'`, then relaunch Expo Go | The card reads "Bottles & Mugs" (demo.mp4, about 0:33). Name restored afterwards. |
+| 3 | Missing configuration | Remove .env, restart Metro with --clear, open the app | "Couldn't load categories" with "Supabase is not configured. Add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_KEY to .env, then reload the app." No crash and no Try again button (states.png, left). |
+| 4 | Failed read | Point EXPO_PUBLIC_SUPABASE_URL at an unused port (54399), restart Metro | "Couldn't load categories", "Error: fetch failed: Could not connect to the server." and a Try again button (states.png, middle) |
+| 5 | Empty catalogue | Drop the "Public can read categories" policy, so the API returns [] | "No categories yet" (states.png, right; demo.mp4, about 0:44). Policy restored by re-running database/permissions.sql. |
+| 6 | Search preview | Type "notes", then tap Clear | "Searching for: notes" appears, and Clear empties the field (demo.mp4, about 0:10) |
+| 7 | Navigation | Tap Stationery, then Back, then switch to Explore and back to Home | Category route /category/21 opens the temporary local Stationery shelf. Back and both tabs work. |
+| 8 | Stale-response guard | Code review: the effect sets active = false in its cleanup and ignores responses after that | A response for an unmounted screen or an older request never updates state |
+
+## Known limitation at this checkpoint
+
+The category screen still reads src/data/categories.ts and src/data/products.ts. Their ids were set to
+the seeded ids of this local project (21–25) so that live Home cards open the right shelf. A Supabase
+project whose category ids differ will show "Category not found" until Assignment 10 replaces the local
+data with live queries. Room essentials shows no products here because the local A5 data has none.

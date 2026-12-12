@@ -1,17 +1,28 @@
 # CampusStore
 
-CampusStore is a North Campus essentials catalog built with Expo, React Native and TypeScript. Browse four stocked categories and the Room essentials shelf. Home search previews the entered text, and each product’s **ADD** button opens a placeholder alert.
+CampusStore is a North Campus essentials catalog built with Expo, React Native and TypeScript. Home loads its categories live from Supabase, so the campus shop can add or rename a shelf without an app update. Home search previews the entered text, and each product’s **ADD** button opens a placeholder alert.
 
 ## Run the app
 
-Use Node.js 22.13 or newer on the Node 22 line.
+Use Node.js 22.13 or newer on the Node 22 line, and set up the database first (see [Set up the database](#set-up-the-database)).
 
 ```sh
 npm ci
+cp .env.example .env
+```
+
+Fill in `.env` with your project URL and **publishable** key (see [Keys](#keys)). The file is git-ignored.
+
+```sh
+EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+EXPO_PUBLIC_SUPABASE_KEY=sb_publishable_...
+```
+
+```sh
 npx expo start
 ```
 
-Open the project in Expo Go for SDK 58. Press `i` for the iOS simulator, `a` for Android, or `w` for a web preview.
+Open the project in Expo Go for SDK 58. Press `i` for the iOS simulator, `a` for Android, or `w` for a web preview. Expo copies `EXPO_PUBLIC_` values into the bundle when Metro starts. After changing `.env`, restart with `npx expo start --clear`. If either value is missing, Home shows a configuration error instead of crashing.
 
 ```sh
 npx expo lint
@@ -32,6 +43,7 @@ Each tag points to the app, screenshots and demo for that assignment.
 | [Assignment 6](https://github.com/LakshyaBagani/React-Native-Assignments/tree/assignment-6) | Added the Supabase schema: `category` and `products` with identity keys, a restricting foreign key, price and HTTPS checks, and RLS on both tables. The app still uses its local arrays. | [Schema](submissions/assignment-6/schema.png) · [Constraint test](submissions/assignment-6/constraints.png) | [Video](submissions/assignment-6/demo.mp4) |
 | [Assignment 7](https://github.com/LakshyaBagani/React-Native-Assignments/tree/assignment-7) | Seeded 5 campus categories and 15 products by SQL, added Laundry Basket by hand in the Table Editor, and wrote the query exercises, including a one-row image update. | [Catalogue](submissions/assignment-7/catalogue.png) · [Per-category counts](submissions/assignment-7/queries.png) | [Video](submissions/assignment-7/demo.mp4) |
 | [Assignment 8](https://github.com/LakshyaBagani/React-Native-Assignments/tree/assignment-8) | Made the catalogue read-only over the Data API: SELECT-only grants for `anon` and `authenticated` plus two read policies. A Postman collection checks reads and confirms guest writes are refused. | [Read policies](submissions/assignment-8/policies.png) · [Denied PATCH](submissions/assignment-8/postman.png) | [Video](submissions/assignment-8/demo.mp4) |
+| [Assignment 9](https://github.com/LakshyaBagani/React-Native-Assignments/tree/assignment-9) | Connected Expo to Supabase with the publishable key. Home now fetches its categories, with loading, error, empty and missing-configuration states. | [Live categories](submissions/assignment-9/home.png) · [Config, error and empty states](submissions/assignment-9/states.png) | [Video](submissions/assignment-9/demo.mp4) |
 
 Week 3 test output is saved as text next to each milestone's screenshots, for example [schema-checks.txt](submissions/assignment-6/schema-checks.txt).
 
@@ -166,18 +178,24 @@ The same files run against a local Supabase stack. With Docker running, `npx sup
 ## Navigation
 
 - The root Stack opens the Home and Explore tabs. The tabs use native navigation on iOS and Android and Expo Router tabs on web.
-- Tapping a Home category pushes `/category/[id]`. The screen calls `find` for the title and `filter` for the products.
+- Home fetches categories with `supabase.from('category').select('id, name, image')` in a `useEffect` that runs once per mount. Numeric database ids become strings before they are stored, because route params are strings.
+- Tapping a Home category pushes `/category/[id]` with that id. The screen calls `find` for the title and `filter` for the products.
+- **Assignment 9 checkpoint:** the category screen still reads the local arrays in `src/data`. Their ids are set to the local test project's seeded ids, 21 to 25, so live Home cards open the matching shelf. A project with different ids shows “Category not found” until Assignment 10 replaces the local data with live queries.
 - The category route uses the Stack header’s Back action to return to Home. An unknown ID also offers a **Back to Home** link.
 
 ## Source tree
 
 ```text
+database/            schema, seed, queries, permissions and their tests
+postman/             Data API collection and an empty environment
+utils/
+  supabase.ts        Supabase client from EXPO_PUBLIC_ variables
 src/
   app/
     _layout.tsx
     (tabs)/
       _layout.tsx
-      index.tsx
+      index.tsx      Home: live categories
       explore.tsx
     category/
       [id].tsx
@@ -186,22 +204,28 @@ src/
     app-tabs.web.tsx
     CategoryCard.tsx
     ProductCard.tsx
+    StatusMessage.tsx  loading, error, empty and not-found card
   constants/
     theme.ts
-  data/
+  data/              temporary local products (removed in Assignment 10)
     catalog-images.ts
     categories.ts
     products.ts
+  types/
+    category.ts
   utils/
     alert.ts
     alert.web.ts
+supabase/            local Supabase CLI project
 assets/campusstore/
 submissions/
+.env.example
 ```
 
 ## TypeScript models
 
 ```ts
+// src/types/category.ts
 type Category = {
   id: string;
   name: string;
@@ -218,7 +242,7 @@ type Product = {
 };
 ```
 
-Each `Product.categoryId` matches a `Category.id`. The image strings identify bundled photos in `catalog-images.ts`. `ProductCard` adds the ₹ symbol when displaying the numeric price. [Photography credits](assets/campusstore/credits.md)
+A category's `image` is now an HTTPS URL from the database, which `CategoryCard` loads with `{ uri }`. Each local `Product.categoryId` matches a seeded category id, and the product image strings still identify bundled photos in `catalog-images.ts` until Assignment 10. `ProductCard` adds the ₹ symbol when displaying the numeric price. [Photography credits](assets/campusstore/credits.md)
 
 ## Test scenarios
 
@@ -230,6 +254,13 @@ Each `Product.categoryId` matches a `Category.id`. The image strings identify bu
 | Open Room essentials. | The category has a title, “0 items” and “No products yet.” |
 | Open `/category/999` directly, for example in the web preview. | The screen reads “Category not found.” **Back to Home** opens the Home tab. |
 | Back out of a category, then switch between Home and Explore. | The tabs are available on both tab screens. The search preview is still present on returning to Home. |
+| Launch with a working `.env`. | “Loading categories…”, then the five categories from Supabase. |
+| Rename a category in the Table Editor, then reload the app. | Home shows the new name with no code change. |
+| Start Metro without `.env`. | “Supabase is not configured…” and no crash. |
+| Point the URL at a server that isn't running. | “Couldn’t load categories”, the network error and **Try again**. |
+| Return an empty category list, for example by dropping the read policy in a test project. | “No categories yet.” Re-run `permissions.sql` afterwards. |
+
+[test-evidence.txt](submissions/assignment-9/test-evidence.txt) records the Assignment 9 runs.
 
 To verify the empty case with a stocked category, temporarily change the filter in `src/app/category/[id].tsx` to `products.filter(() => false)`. Open Stationery and check for “0 items” and “No products yet,” then restore the original filter.
 

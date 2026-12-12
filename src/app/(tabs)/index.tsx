@@ -1,17 +1,70 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CategoryCard from '@/components/CategoryCard';
+import StatusMessage from '@/components/StatusMessage';
 import { colors, headingFont, maxContentWidth } from '@/constants/theme';
-import { categories, type Category } from '@/data/categories';
+import type { Category } from '@/types/category';
+import { supabase, supabaseConfigError } from '../../../utils/supabase';
+
+type CategoryRow = { id: number | string; name: string; image: string };
 
 export default function HomeScreen() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const trimmedQuery = searchQuery.trim();
+
+  const [categoryList, setCategoryList] = useState<Category[]>([]);
+  // Without a client there is nothing to load, so start in the configuration error state.
+  const [loading, setLoading] = useState(supabase !== null);
+  const [error, setError] = useState(supabase ? '' : (supabaseConfigError ?? 'Supabase is not configured.'));
+  const [attempt, setAttempt] = useState(0);
+
+  // Fetch the categories once per mount, and again after Try again.
+  useEffect(() => {
+    const client = supabase;
+    if (!client) return;
+
+    let active = true;
+
+    const loadCategories = async () => {
+      try {
+        const { data, error: requestError } = await client
+          .from('category')
+          .select('id, name, image')
+          .order('id', { ascending: true });
+        if (!active) return;
+        if (requestError) {
+          setCategoryList([]);
+          setError(requestError.message);
+        } else {
+          const rows = (data ?? []) as CategoryRow[];
+          setCategoryList(rows.map((row) => ({ id: String(row.id), name: row.name, image: row.image })));
+        }
+      } catch (cause) {
+        if (!active) return;
+        setCategoryList([]);
+        setError(cause instanceof Error ? cause.message : String(cause));
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void loadCategories();
+    // Ignore a response that arrives after the screen unmounts or a newer request starts.
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+
+  function retryCategories() {
+    setLoading(true);
+    setError('');
+    setAttempt((count) => count + 1);
+  }
 
   function handleCategoryPress(category: Category) {
     router.push({ pathname: '/category/[id]', params: { id: category.id } });
@@ -77,13 +130,36 @@ export default function HomeScreen() {
         <View style={styles.categories}>
           <Text style={styles.sectionTitle} accessibilityRole="header">Shop by Category</Text>
           <Text style={styles.sectionText}>Find what you need for class, breaks and campus life.</Text>
-          <View style={styles.categoryGrid}>
-            {categories.map((category) => (
-              <View style={styles.categoryCell} key={category.id}>
-                <CategoryCard category={category} onPress={handleCategoryPress} />
-              </View>
-            ))}
-          </View>
+          {loading ? (
+            <View style={styles.status}>
+              <StatusMessage loading title="Loading categories…" />
+            </View>
+          ) : error ? (
+            <View style={styles.status}>
+              <StatusMessage
+                tone="error"
+                title="Couldn’t load categories"
+                message={error}
+                actionLabel={supabase ? 'Try again' : undefined}
+                onAction={supabase ? retryCategories : undefined}
+              />
+            </View>
+          ) : categoryList.length === 0 ? (
+            <View style={styles.status}>
+              <StatusMessage
+                title="No categories yet"
+                message="The catalogue is empty. New shelves appear here as soon as they are added."
+              />
+            </View>
+          ) : (
+            <View style={styles.categoryGrid}>
+              {categoryList.map((category) => (
+                <View style={styles.categoryCell} key={category.id}>
+                  <CategoryCard category={category} onPress={handleCategoryPress} />
+                </View>
+              ))}
+            </View>
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -263,6 +339,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   categoryCell: { width: '48%' },
+  status: { marginTop: 10 },
   sectionText: {
     color: colors.muted,
     fontSize: 14,
