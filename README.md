@@ -1,6 +1,31 @@
 # CampusStore
 
-CampusStore is a North Campus essentials catalog built with Expo, React Native and TypeScript. Home loads its categories live from Supabase, so the campus shop can add or rename a shelf without an app update. Home search previews the entered text, and each product’s **ADD** button opens a placeholder alert.
+CampusStore is a North Campus essentials catalog built with Expo, React Native and TypeScript. Every category, product, price and photo comes live from Supabase, so the campus shop can add a product or change a price without an app update. The app is a read-only catalogue: Home search previews the entered text, and each product’s **ADD** button opens a placeholder alert.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph app["Expo app (Expo Router)"]
+        home["Home<br/>(tabs)/index.tsx"]
+        cat["Category screen<br/>category/[id].tsx"]
+        client["utils/supabase.ts<br/>supabase-js, publishable key"]
+    end
+    subgraph supa["Supabase project"]
+        api["Data API<br/>/rest/v1"]
+        db[("PostgreSQL<br/>category 1 — n products")]
+    end
+    home --> client
+    cat --> client
+    client -- "HTTPS GET, apikey header" --> api
+    api -- "role anon: GRANT SELECT, then RLS" --> db
+```
+
+- [utils/supabase.ts](utils/supabase.ts) creates one client from `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY`. If either is missing, it exports `null` and a message, and each screen shows that message instead of crashing.
+- **Home** requests `category` (`id, name, image`, ordered by id) once per mount and renders a card per row.
+- **Category screen** reads the `id` route param and starts two independent requests together with `Promise.all`: the category with `.eq('id', id).maybeSingle()`, and its products with `.eq('category_id', id)`. The database does the filtering, so only that shelf's rows are downloaded.
+- [src/utils/catalogue.ts](src/utils/catalogue.ts) normalizes every row: bigint ids become strings (route params and list keys are strings) and `price` becomes a number. Images are the HTTPS URLs stored in the database, loaded with `{ uri }`.
+- No catalogue data ships in the app. The `src/data` arrays and bundled product photos were deleted in Assignment 10.
 
 ## Run the app
 
@@ -11,7 +36,7 @@ npm ci
 cp .env.example .env
 ```
 
-Fill in `.env` with your project URL and **publishable** key (see [Keys](#keys)). The file is git-ignored.
+Fill in `.env` with your project URL and **publishable** key (see [Keys](#keys)). The file is git-ignored, and [.env.example](.env.example) keeps the names with empty values.
 
 ```sh
 EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
@@ -22,7 +47,9 @@ EXPO_PUBLIC_SUPABASE_KEY=sb_publishable_...
 npx expo start
 ```
 
-Open the project in Expo Go for SDK 58. Press `i` for the iOS simulator, `a` for Android, or `w` for a web preview. Expo copies `EXPO_PUBLIC_` values into the bundle when Metro starts. After changing `.env`, restart with `npx expo start --clear`. If either value is missing, Home shows a configuration error instead of crashing.
+Open the project in Expo Go for SDK 58. Press `i` for the iOS simulator, `a` for Android, or `w` for a web preview. Expo copies `EXPO_PUBLIC_` values into the bundle when Metro starts. After changing `.env`, restart with `npx expo start --clear`. If either value is missing, Home and the category screen show a configuration error instead of crashing.
+
+For a local Supabase stack, `npx supabase status` prints the URL (`http://127.0.0.1:54321`) and the publishable key. The iOS simulator can reach `127.0.0.1`. A phone running Expo Go cannot, so use a hosted project or the computer's LAN address there.
 
 ```sh
 npx expo lint
@@ -44,16 +71,19 @@ Each tag points to the app, screenshots and demo for that assignment.
 | [Assignment 7](https://github.com/LakshyaBagani/React-Native-Assignments/tree/assignment-7) | Seeded 5 campus categories and 15 products by SQL, added Laundry Basket by hand in the Table Editor, and wrote the query exercises, including a one-row image update. | [Catalogue](submissions/assignment-7/catalogue.png) · [Per-category counts](submissions/assignment-7/queries.png) | [Video](submissions/assignment-7/demo.mp4) |
 | [Assignment 8](https://github.com/LakshyaBagani/React-Native-Assignments/tree/assignment-8) | Made the catalogue read-only over the Data API: SELECT-only grants for `anon` and `authenticated` plus two read policies. A Postman collection checks reads and confirms guest writes are refused. | [Read policies](submissions/assignment-8/policies.png) · [Denied PATCH](submissions/assignment-8/postman.png) | [Video](submissions/assignment-8/demo.mp4) |
 | [Assignment 9](https://github.com/LakshyaBagani/React-Native-Assignments/tree/assignment-9) | Connected Expo to Supabase with the publishable key. Home now fetches its categories, with loading, error, empty and missing-configuration states. | [Live categories](submissions/assignment-9/home.png) · [Config, error and empty states](submissions/assignment-9/states.png) | [Video](submissions/assignment-9/demo.mp4) |
+| [Assignment 10](https://github.com/LakshyaBagani/React-Native-Assignments/tree/assignment-10) | Moved products to Supabase. The category screen fetches its category and products in parallel with `eq`, `maybeSingle` and `Promise.all`, separates loading, error, not-found and empty states, and pads odd grids with a layout-only cell. Local catalogue data and bundled photos are removed. | [Live products](submissions/assignment-10/catalogue.png) · [Empty, not found and error](submissions/assignment-10/states.png) | [Video](submissions/assignment-10/demo.mp4) |
 
 Week 3 test output is saved as text next to each milestone's screenshots, for example [schema-checks.txt](submissions/assignment-6/schema-checks.txt).
 
 ## Screenshots
 
-<img src="submissions/assignment-2/home.png" alt="CampusStore Home with category cards" width="230"> <img src="submissions/assignment-5/catalog.png" alt="Stationery showing four items in a two-column product grid" width="230">
+<img src="submissions/assignment-9/home.png" alt="Home with five live categories from Supabase" width="230"> <img src="submissions/assignment-10/catalogue.png" alt="Room essentials with three live products; the third card stays half width" width="230">
+
+<img src="submissions/assignment-10/states.png" alt="A valid empty category, Category not found, and a failed request with Try again" width="700">
 
 ## Catalogue database
 
-The catalogue is moving to Supabase, a hosted PostgreSQL service. [schema.sql](database/schema.sql) creates two tables in the `public` schema.
+The catalogue lives in Supabase, a hosted PostgreSQL service. [schema.sql](database/schema.sql) creates two tables in the `public` schema.
 
 ```mermaid
 erDiagram
@@ -175,13 +205,23 @@ All 24 assertions pass. The availability check hid Steel Travel Mug with `is_ava
 
 The same files run against a local Supabase stack. With Docker running, `npx supabase start` starts the project in [supabase/](supabase/), and `psql` can apply each file to the local database it prints.
 
-## Navigation
+## Navigation and screen states
 
 - The root Stack opens the Home and Explore tabs. The tabs use native navigation on iOS and Android and Expo Router tabs on web.
-- Home fetches categories with `supabase.from('category').select('id, name, image')` in a `useEffect` that runs once per mount. Numeric database ids become strings before they are stored, because route params are strings.
-- Tapping a Home category pushes `/category/[id]` with that id. The screen calls `find` for the title and `filter` for the products.
-- **Assignment 9 checkpoint:** the category screen still reads the local arrays in `src/data`. Their ids are set to the local test project's seeded ids, 21 to 25, so live Home cards open the matching shelf. A project with different ids shows “Category not found” until Assignment 10 replaces the local data with live queries.
-- The category route uses the Stack header’s Back action to return to Home. An unknown ID also offers a **Back to Home** link.
+- Tapping a Home category pushes `/category/[id]` with the category's string id. The Stack header's Back action returns to Home, with its search text and scroll position intact.
+- The category screen renders an inner component keyed by the route id. A new id remounts it, so the previous category's products never show under the next title. The effect depends on `[routeId, attempt]`: it fetches again when the id changes or **Try again** is pressed.
+- Each fetch sets `active = false` in its cleanup. A response that arrives after the screen closed or after a newer request is ignored.
+- A route id that isn't a positive whole number, such as `abc`, can't match a row, so it shows “Category not found” without a request.
+
+| State | When | Screen |
+| --- | --- | --- |
+| Loading | Requests in flight | Spinner and “Loading products…” |
+| Request failed | Network error, or the API returns an error | “Couldn’t load this category”, the error text and **Try again** |
+| Not found | The id is not a positive whole number, or `maybeSingle` returns `null` | “Category not found” and **Back to Home** |
+| Empty | The category exists with no products | Title, “0 items” and “No products yet” |
+| Ready | Category and products loaded | Title, real item count and the two-column grid |
+
+The grid is a two-column `FlatList` keyed by product id. Both cells in a row use `flex: 1`. When the count is odd, one layout-only cell (key `layout-cell`, `product: null`) fills the last row, so the final card keeps its width. That cell is hidden from screen readers. It is never stored in the database or counted in the item total.
 
 ## Source tree
 
@@ -198,7 +238,7 @@ src/
       index.tsx      Home: live categories
       explore.tsx
     category/
-      [id].tsx
+      [id].tsx       Category: live products
   components/
     app-tabs.tsx
     app-tabs.web.tsx
@@ -207,17 +247,15 @@ src/
     StatusMessage.tsx  loading, error, empty and not-found card
   constants/
     theme.ts
-  data/              temporary local products (removed in Assignment 10)
-    catalog-images.ts
-    categories.ts
-    products.ts
   types/
     category.ts
+    product.ts
   utils/
-    alert.ts
+    alert.ts         ADD placeholder alert (native)
     alert.web.ts
+    catalogue.ts     row normalizers, id check, price format
 supabase/            local Supabase CLI project
-assets/campusstore/
+assets/campusstore/  app icon and photo credits
 submissions/
 .env.example
 ```
@@ -232,43 +270,71 @@ type Category = {
   image: string;
 };
 
+// src/types/product.ts
 type Product = {
   id: string;
-  categoryId: string;
   name: string;
-  price: number;
-  quantity: string;
   image: string;
+  category_id: string;
+  quantity: string;
+  price: number;
 };
 ```
 
-A category's `image` is now an HTTPS URL from the database, which `CategoryCard` loads with `{ uri }`. Each local `Product.categoryId` matches a seeded category id, and the product image strings still identify bundled photos in `catalog-images.ts` until Assignment 10. `ProductCard` adds the ₹ symbol when displaying the numeric price. [Photography credits](assets/campusstore/credits.md)
+The field names match the database columns, including `category_id`. Ids are strings in the app because route params and list keys are strings, and `price` is a number so it can be compared and formatted. `ProductCard` shows it as `₹49`, or `₹12.50` when there are paise. [Photography credits](assets/campusstore/credits.md)
 
 ## Test scenarios
 
 | Scenario | Expected result |
 | --- | --- |
-| Type `  notes  ` on Home. Then enter only spaces and tap Clear. | The first input shows `Searching for: notes` with the same five categories. Spaces hide the preview. Clear resets the field and removes its button. |
-| Open Stationery, Study snacks, Study gear and Drinkware. | Their counts are 4, 2, 2 and 2. Each grid shows the matching products, two per row. |
-| Tap **ADD** on the Grid Notebook. | The alert title is “Grid Notebook” and the message is “Cart is coming soon.” |
-| Open Room essentials. | The category has a title, “0 items” and “No products yet.” |
-| Open `/category/999` directly, for example in the web preview. | The screen reads “Category not found.” **Back to Home** opens the Home tab. |
-| Back out of a category, then switch between Home and Explore. | The tabs are available on both tab screens. The search preview is still present on returning to Home. |
 | Launch with a working `.env`. | “Loading categories…”, then the five categories from Supabase. |
-| Rename a category in the Table Editor, then reload the app. | Home shows the new name with no code change. |
-| Start Metro without `.env`. | “Supabase is not configured…” and no crash. |
-| Point the URL at a server that isn't running. | “Couldn’t load categories”, the network error and **Try again**. |
-| Return an empty category list, for example by dropping the read policy in a test project. | “No categories yet.” Re-run `permissions.sql` afterwards. |
+| Type `  notes  ` on Home, then tap Clear. | `Searching for: notes` appears under the field. Clear empties it. |
+| Open each category. | Only its own products, in id order. Counts are 5, 3, 3, 2 and 3. |
+| Open Stationery or Room essentials (odd counts). | The last card keeps half width. The count shows 5 or 3, not 6 or 4. |
+| Tap **ADD** on Grid Notebook. | An alert titled “Grid Notebook” says “Cart is coming soon.” Nothing is written. |
+| Go Back, open another category, then switch tabs. | Each category shows its own products. Home keeps its search text. |
+| Insert a product into Stationery in the Table Editor, then reopen Stationery. | The new product is last, and the count goes up by one. No source file changes. |
+| Change a product's price or name, then reopen its category. | The card shows the new value. |
+| Add a category with no products, relaunch, and open it. | “0 items” and “No products yet.” Delete the test category afterwards. |
+| Open `/category/999999`. | “Category not found” and **Back to Home**. |
+| Open `/category/abc`. | “Category not found”, with no request sent. |
+| Revoke `SELECT` on `products` from `anon`, or stop the API, then open a category. | “Couldn’t load this category” and **Try again**. Re-run `permissions.sql`, and Try again loads the shelf. |
+| Start Metro without `.env`. | “Supabase is not configured…” on Home and category screens, with no crash. |
 
-[test-evidence.txt](submissions/assignment-9/test-evidence.txt) records the Assignment 9 runs.
+[Assignment 10 test evidence](submissions/assignment-10/test-evidence.txt) has the screen text of every run next to the matching database rows. Each earlier milestone has its own evidence file in `submissions/`.
 
-To verify the empty case with a stocked category, temporarily change the filter in `src/app/category/[id].tsx` to `products.filter(() => false)`. Open Stationery and check for “0 items” and “No products yet,” then restore the original filter.
+## Known limitations
+
+- **Images depend on the network.** Product and category photos are HTTPS links to Wikimedia Commons. Offline, or if a link breaks or the host refuses the request, the card keeps its lime placeholder; the name, price and **ADD** still work. The schema checks that a link starts with `https://`, not that it loads.
+- **Data loads when a screen opens.** A change in Supabase appears after reopening the category, or after relaunching for Home. There is no pull-to-refresh or realtime subscription.
+- **Hidden products disappear.** The read policy returns only `is_available = true`, so a hidden product is missing from its category and its count.
+- **Local stack addresses.** `127.0.0.1` works in the simulator, not on a physical phone.
 
 ## Viva practice
+
+### Weeks 1–2
 
 - Explain how `value` and `onChangeText` connect the search field to `useState`.
 - Follow the typed `onAdd` callback from a product card to the alert.
 - Explain how `[id].tsx` uses `id` to open different categories.
 - Explain what `renderItem` receives and what `keyExtractor` returns.
 
-[Assignment brief and rubric](assignments/1.md)
+### Week 3 answers (30 words or fewer)
+
+1. **Hosted database vs bundled arrays?** Bundled arrays change only with an app release. A hosted database is edited once and every app sees it on its next load, while keys and constraints keep data valid.
+2. **Supabase vs PostgreSQL?** PostgreSQL is the database engine: tables, SQL, constraints. Supabase is a platform that hosts PostgreSQL and adds the Data API, API keys, authentication and the Studio dashboard.
+3. **How do primary and foreign keys protect products?** The primary key gives every row one unique id. The foreign key makes `products.category_id` match an existing category, and RESTRICT blocks deleting a category that still has products.
+4. **Why numeric price and text quantity?** Price is numeric so it sorts, compares and adds exactly, with no ₹ symbol or rounding errors. Quantity is descriptive pack text like “160 ruled pages”, never used in maths.
+5. **Grant vs RLS policy?** A grant decides which operations a role may attempt on a table, like SELECT. An RLS policy then decides which rows that allowed operation can see or change.
+6. **Why may the publishable key ship in the app?** It only identifies the project and runs requests as `anon`. Anyone can extract it, so it can do only what our grants and policies allow: read the catalogue.
+7. **Why test with the guest key, not the secret key?** The app ships with the guest key, so tests must see what students see. A secret key bypasses RLS, so writes would succeed and hide security mistakes.
+8. **Why doesn't a SQL Editor query prove API access?** The SQL Editor runs as the privileged `postgres` role, which bypasses RLS and anon's grants. Only a request with the publishable key shows what clients can do.
+9. **What does the `useEffect` dependency array control?** It controls when the effect runs again. Our category effect lists `[routeId, attempt]`, so it refetches when the route id changes or Try again is pressed, and cleans up first.
+10. **`eq` and `maybeSingle` vs `filter` and `find`?** `filter` and `find` search an array already in the app. `eq` makes the database filter before sending, and `maybeSingle` returns one row or `null` when none matches.
+11. **Why normalize numeric ids before navigation?** Route params are always strings, but the database returns numeric ids. Converting once with `String()` keeps keys, comparisons and URLs consistent, so `'21'` never fails to match `21`.
+12. **How does `Promise.all` help?** The two queries don't depend on each other, so `Promise.all` sends both at once. The screen waits for one combined result instead of two sequential round trips.
+13. **Why separate loading, error, empty and not-found?** Each needs a different message and action: wait, retry, the shelf is empty, or go home. Merging them would show “No products” during a network failure, misleading students.
+14. **Why is the empty grid cell UI-only?** It only keeps an odd last card at half width. It is not a product, so it stays out of the database, the item count and ADD.
+15. **Does ADD write to the database?** No. ADD only shows a product-specific alert, “Cart is coming soon.” The app has SELECT-only access, so any write would be refused with `42501` anyway.
+
+Briefs and rubrics: [Weeks 1–2](assignments/1.md) · [Week 3](https://github.com/mrinal1224/React-Native-2028/blob/main/assignments/2.md)

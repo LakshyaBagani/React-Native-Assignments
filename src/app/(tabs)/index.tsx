@@ -8,9 +8,8 @@ import CategoryCard from '@/components/CategoryCard';
 import StatusMessage from '@/components/StatusMessage';
 import { colors, headingFont, maxContentWidth } from '@/constants/theme';
 import type { Category } from '@/types/category';
+import { toCategory, type CategoryRow } from '@/utils/catalogue';
 import { supabase, supabaseConfigError } from '../../../utils/supabase';
-
-type CategoryRow = { id: number | string; name: string; image: string };
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -41,8 +40,7 @@ export default function HomeScreen() {
           setCategoryList([]);
           setError(requestError.message);
         } else {
-          const rows = (data ?? []) as CategoryRow[];
-          setCategoryList(rows.map((row) => ({ id: String(row.id), name: row.name, image: row.image })));
+          setCategoryList(((data ?? []) as CategoryRow[]).map(toCategory));
         }
       } catch (cause) {
         if (!active) return;

@@ -1,66 +1,163 @@
 import { Link, Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ProductCard from '@/components/ProductCard';
+import StatusMessage from '@/components/StatusMessage';
 import { colors, headingFont, maxContentWidth } from '@/constants/theme';
-import { categories } from '@/data/categories';
-import { products, type Product } from '@/data/products';
+import type { Category } from '@/types/category';
+import type { Product } from '@/types/product';
 import { Alert } from '@/utils/alert';
+import { isCategoryId, toCategory, toProduct, type CategoryRow, type ProductRow } from '@/utils/catalogue';
+import { supabase, supabaseConfigError } from '../../../utils/supabase';
+
+type ScreenState =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'not-found' }
+  | { status: 'ready'; category: Category; products: Product[] };
+
+// A grid slot is a real product, or null for the layout-only cell that keeps an odd last card half width.
+type GridItem = { key: string; product: Product | null };
+
+const LAYOUT_CELL_KEY = 'layout-cell';
 
 export default function CategoryScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const category = categories.find((item) => item.id === id);
-  const categoryProducts = products.filter((product) => product.categoryId === id);
+  const params = useLocalSearchParams<{ id: string }>();
+  const routeId = typeof params.id === 'string' ? params.id.trim() : '';
+
+  // A new key remounts the catalogue, so a different id never shows the previous category's products.
+  return <CategoryCatalogue key={routeId} routeId={routeId} />;
+}
+
+function initialState(routeId: string): ScreenState {
+  if (!supabase) return { status: 'error', message: supabaseConfigError ?? 'Supabase is not configured.' };
+  if (!isCategoryId(routeId)) return { status: 'not-found' };
+  return { status: 'loading' };
+}
+
+function CategoryCatalogue({ routeId }: { routeId: string }) {
+  const [state, setState] = useState<ScreenState>(() => initialState(routeId));
+  const [attempt, setAttempt] = useState(0);
+
+  // Fetch the category and its products whenever the id changes, and again after Try again.
+  useEffect(() => {
+    const client = supabase;
+    if (!client || !isCategoryId(routeId)) return;
+
+    let active = true;
+
+    const loadCatalogue = async () => {
+      try {
+        // The two requests do not depend on each other, so they run in parallel.
+        const [categoryResult, productsResult] = await Promise.all([
+          client.from('category').select('id, name, image').eq('id', routeId).maybeSingle(),
+          client
+            .from('products')
+            .select('id, name, image, category_id, quantity, price')
+            .eq('category_id', routeId)
+            .order('id', { ascending: true }),
+        ]);
+        if (!active) return;
+
+        const requestError = categoryResult.error ?? productsResult.error;
+        if (requestError) {
+          setState({ status: 'error', message: requestError.message });
+        } else if (!categoryResult.data) {
+          setState({ status: 'not-found' });
+        } else {
+          setState({
+            status: 'ready',
+            category: toCategory(categoryResult.data as CategoryRow),
+            products: ((productsResult.data ?? []) as ProductRow[]).map(toProduct),
+          });
+        }
+      } catch (cause) {
+        if (active) setState({ status: 'error', message: cause instanceof Error ? cause.message : String(cause) });
+      }
+    };
+
+    void loadCatalogue();
+    // Ignore a response that arrives after the screen unmounts or a newer request starts.
+    return () => {
+      active = false;
+    };
+  }, [routeId, attempt]);
+
+  function retry() {
+    setState({ status: 'loading' });
+    setAttempt((count) => count + 1);
+  }
 
   function handleAdd(product: Product) {
     Alert.alert(product.name, 'Cart is coming soon.');
   }
 
+  if (state.status !== 'ready') {
+    return (
+      <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
+        <Stack.Screen options={{ title: 'Category' }} />
+        <View style={styles.content}>
+          {state.status === 'loading' ? (
+            <StatusMessage loading title="Loading products…" />
+          ) : state.status === 'error' ? (
+            <StatusMessage
+              tone="error"
+              title="Couldn’t load this category"
+              message={state.message}
+              actionLabel={supabase ? 'Try again' : undefined}
+              onAction={supabase ? retry : undefined}
+            />
+          ) : (
+            <StatusMessage title="Category not found" message="This shelf isn’t in the CampusStore catalog.">
+              <Link href="/" dismissTo asChild>
+                <Pressable style={styles.homeButton} accessibilityRole="link">
+                  <Text style={styles.homeText}>Back to Home</Text>
+                </Pressable>
+              </Link>
+            </StatusMessage>
+          )}
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const { category, products } = state;
+  const gridItems: GridItem[] = products.map((product) => ({ key: product.id, product }));
+  if (products.length % 2 === 1) gridItems.push({ key: LAYOUT_CELL_KEY, product: null });
+
   return (
     <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: category?.name ?? 'Category' }} />
-      {category ? (
-        <FlatList
-          style={styles.list}
-          contentContainerStyle={styles.content}
-          data={categoryProducts}
-          keyExtractor={(item) => item.id}
-          numColumns={2}
-          columnWrapperStyle={styles.columns}
-          renderItem={({ item }) => (
+      <Stack.Screen options={{ title: category.name }} />
+      <FlatList
+        style={styles.list}
+        contentContainerStyle={styles.content}
+        data={gridItems}
+        keyExtractor={(item) => item.key}
+        numColumns={2}
+        columnWrapperStyle={styles.columns}
+        renderItem={({ item }) =>
+          item.product ? (
             <View style={styles.cell}>
-              <ProductCard product={item} onAdd={handleAdd} />
+              <ProductCard product={item.product} onAdd={handleAdd} />
             </View>
-          )}
-          ListHeaderComponent={
-            <View style={styles.listHeader}>
-              <Text style={styles.title} accessibilityRole="header">{category.name}</Text>
-              <Text style={styles.count}>
-                {categoryProducts.length} {categoryProducts.length === 1 ? 'item' : 'items'}
-              </Text>
-            </View>
-          }
-          ListEmptyComponent={
-            <View style={styles.message}>
-              <Text style={styles.messageTitle} accessibilityRole="header">No products yet</Text>
-              <Text style={styles.messageText}>This shelf is empty. Check back for new campus essentials.</Text>
-            </View>
-          }
-        />
-      ) : (
-        <View style={styles.content}>
-          <View style={styles.message}>
-            <Text style={styles.messageTitle} accessibilityRole="header">Category not found</Text>
-            <Text style={styles.messageText}>This shelf isn’t in the CampusStore catalog.</Text>
-            <Link href="/" dismissTo asChild>
-              <Pressable style={styles.homeButton} accessibilityRole="link">
-                <Text style={styles.homeText}>Back to Home</Text>
-              </Pressable>
-            </Link>
+          ) : (
+            <View style={styles.cell} accessible={false} importantForAccessibility="no-hide-descendants" />
+          )
+        }
+        ListHeaderComponent={
+          <View style={styles.listHeader}>
+            <Text style={styles.title} accessibilityRole="header">{category.name}</Text>
+            <Text style={styles.count}>
+              {products.length} {products.length === 1 ? 'item' : 'items'}
+            </Text>
           </View>
-        </View>
-      )}
+        }
+        ListEmptyComponent={
+          <StatusMessage title="No products yet" message="This shelf is empty. Check back for new campus essentials." />
+        }
+      />
     </SafeAreaView>
   );
 }
@@ -76,8 +173,9 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 24,
   },
-  columns: { justifyContent: 'space-between', marginBottom: 12 },
-  cell: { width: '48%' },
+  columns: { gap: 12, marginBottom: 12 },
+  // Both cells in a row share the width equally; minWidth 0 lets long names wrap instead of widening a card.
+  cell: { flex: 1, minWidth: 0 },
   listHeader: { gap: 8, marginBottom: 16 },
   count: {
     alignSelf: 'flex-start',
@@ -90,16 +188,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   title: { color: colors.ink, fontFamily: headingFont, fontSize: 40, letterSpacing: -0.7 },
-  message: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 16,
-    gap: 8,
-    padding: 18,
-  },
-  messageTitle: { color: colors.ink, fontSize: 19, fontWeight: '700' },
-  messageText: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   homeButton: {
     alignSelf: 'flex-start',
     justifyContent: 'center',

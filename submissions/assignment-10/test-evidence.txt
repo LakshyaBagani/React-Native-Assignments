@@ -1,0 +1,113 @@
+# Assignment 10 test evidence: live product catalogue
+
+Environment: Expo SDK 58 in Expo Go, iPhone 17e simulator (iOS 27.2), Node 22.23.
+Backend: local Supabase project from Assignments 6–8, Data API at http://127.0.0.1:54321.
+.env held EXPO_PUBLIC_SUPABASE_URL and the publishable key. It is git-ignored and not committed.
+
+## Static checks
+
+$ npx tsc --noEmit
+(no errors)
+
+$ npx expo lint
+(no problems)
+
+$ grep -rnE "@/data|catalog-images|catalogImages|categoryId|require\(.*\.jpg" src utils
+(no matches: src/data and the bundled catalogue photos are deleted)
+
+## Requests made by the category screen
+
+Both requests start together with Promise.all, filtered by the database (not in the app):
+supabase.from('category').select('id, name, image').eq('id', id).maybeSingle()
+-> GET /rest/v1/category?select=id,name,image&id=eq.21   (0 rows -> data null, not an error)
+supabase.from('products').select('id, name, image, category_id, quantity, price').eq('category_id', id).order('id')
+-> GET /rest/v1/products?select=id,name,image,category_id,quantity,price&category_id=eq.21&order=id.asc
+Ids arrive as numbers and become strings. price becomes a number. A route id that is not a positive
+whole number (such as "abc") is shown as not found without a request.
+
+## Scenarios run in the simulator (screen text read from the accessibility tree)
+
+1. Every category shows only its own products (screen vs database)
+$ open /category/21   (Stationery)
+  screen: Stationery | Stationery | 5 items | Four-Colour Ballpoint Pen | 1 pen | ₹45 | Sticky Note Pad | 80 sheets | ₹49 | Colour Pencil Set | 6 pencils | ₹89 | Grid Notebook | 120 graph pages | ₹149 | Lecture Notebook | 160 ruled pages | ₹129
+  database category_id=21: Four-Colour Ballpoint Pen ₹45, Sticky Note Pad ₹49, Colour Pencil Set ₹89, Grid Notebook ₹149, Lecture Notebook ₹129
+  same products, same order, count pill 5: PASS
+$ open /category/22   (Study snacks)
+  screen: Study snacks | Study snacks | 3 items | Oat Granola Bar | 1 bar, 40 g | ₹35 | Dark Chocolate Squares | 40 g pack | ₹65 | Roasted Almonds | 45 g pouch | ₹79
+  database category_id=22: Oat Granola Bar ₹35, Dark Chocolate Squares ₹65, Roasted Almonds ₹79
+  same products, same order, count pill 3: PASS
+$ open /category/23   (Study gear)
+  screen: Study gear | Study gear | 3 items | Scientific Calculator | 1 calculator | ₹695 | Compact Wireless Mouse | 1 mouse | ₹499 | Over-Ear Headphones | 1 pair | ₹1299
+  database category_id=23: Scientific Calculator ₹695, Compact Wireless Mouse ₹499, Over-Ear Headphones ₹1299
+  same products, same order, count pill 3: PASS
+$ open /category/24   (Drinkware)
+  screen: Drinkware | Drinkware | 2 items | Steel Travel Mug | 350 ml | ₹599 | Steel Water Bottle | 650 ml | ₹479
+  database category_id=24: Steel Travel Mug ₹599, Steel Water Bottle ₹479
+  same products, same order, count pill 2: PASS
+$ open /category/25   (Room essentials)
+  screen: Room essentials | Room essentials | 3 items | Cotton Bath Towel | 70 × 140 cm | ₹349 | LED Desk Lamp | 1 rechargeable lamp | ₹899 | Laundry Basket | 45 L | ₹299
+  database category_id=25: Cotton Bath Towel ₹349, LED Desk Lamp ₹899, Laundry Basket ₹299
+  same products, same order, count pill 3: PASS
+
+2. Insert a product and change a price, then reopen Stationery
+  sql: insert Highlighter Set (₹99) into Stationery; update Sticky Note Pad price 49 -> 55
+$ open /category/21   (reopened after the change)
+  screen: Stationery | Stationery | 6 items | Four-Colour Ballpoint Pen | 1 pen | ₹45 | Sticky Note Pad | 80 sheets | ₹55 | Colour Pencil Set | 6 pencils | ₹89 | Grid Notebook | 120 graph pages | ₹149 | Lecture Notebook | 160 ruled pages | ₹129 | Highlighter Set | 4 colours | ₹99
+  sql: delete Highlighter Set; Sticky Note Pad price back to 49
+$ open /category/21   (reopened after the revert)
+  screen: Stationery | Stationery | 5 items | Four-Colour Ballpoint Pen | 1 pen | ₹45 | Sticky Note Pad | 80 sheets | ₹49 | Colour Pencil Set | 6 pencils | ₹89 | Grid Notebook | 120 graph pages | ₹149 | Lecture Notebook | 160 ruled pages | ₹129
+
+3. A valid category with no products
+  sql: insert category Exam week kits -> id 37
+$ open /category/37   (empty category)
+  screen: Exam week kits | Exam week kits | 0 items | No products yet | This shelf is empty. Check back for new campus essentials.
+  sql: delete Exam week kits
+
+4. Unknown and invalid ids
+$ open /category/999999   (unknown numeric id)
+  screen: Category | Category not found | This shelf isn’t in the CampusStore catalog.
+$ open /category/abc   (not a number)
+  screen: Category | Category not found | This shelf isn’t in the CampusStore catalog.
+
+5. Request failure, then Try again
+  sql: revoke select on public.products from anon
+$ open /category/23   (products request denied)
+  screen: Category | Couldn’t load this category | permission denied for table products | Try again
+  sql: rerun database/permissions.sql
+  after Try again: Study gear | Study gear | 3 items | Scientific Calculator | 1 calculator | ₹695 | Compact Wireless Mouse | 1 mouse | ₹499 | Over-Ear Headphones | 1 pair | ₹1299
+
+Database state after the run
+  5 categories, 16 products, Sticky Note Pad ₹49, 2 policies
+
+## Demo (demo.mp4, 48 s)
+
+| Time | What it shows |
+|---|---|
+| 0:00 | Home with live categories |
+| 0:06 | Stationery: 5 items from Supabase. The odd fifth card keeps half width next to a layout-only cell (0:12). |
+| 0:08 | ADD on Sticky Note Pad shows "Sticky Note Pad / Cart is coming soon." Nothing is written to the database. |
+| 0:14 | Back to Home, then Study gear (3 items), then Back: switching categories |
+| 0:19 | Offscreen SQL: insert Highlighter Set (₹99), set Sticky Note Pad to ₹55, insert an empty category "Exam week kits". Expo Go relaunches. |
+| 0:24 | Home lists Exam week kits. Stationery now has 6 items, Sticky Note Pad ₹55 and Highlighter Set (0:30). No source file changed. |
+| 0:34 | Exam week kits: "0 items" and "No products yet" |
+| 0:38 | Deep link /category/999999: "Category not found", then Back to Home |
+| 0:44 | SELECT on products revoked from anon: Drinkware shows "Couldn't load this category / permission denied for table products" |
+| 0:46 | permissions.sql re-run, Try again: Drinkware loads 2 items |
+
+After the run: Highlighter Set and Exam week kits deleted, Sticky Note Pad back to ₹49, permissions.sql
+re-run. Database: 5 categories, 16 products, 2 policies, anon and authenticated hold SELECT only.
+
+## Screenshots
+
+catalogue.png: Room essentials, 3 items, live photos and prices. The third card stays half width.
+states.png: left, a valid empty category; middle, an unknown numeric id; right, a failed request with Try again.
+
+## Known limitations
+
+- Images are remote HTTPS links (Wikimedia Commons thumbnails). With no network, or if a URL breaks or the
+  host blocks the request, the card keeps its lime cover with no photo; the name, price and ADD still work.
+  The schema only checks that a link starts with https://, not that it loads.
+- Data loads when a screen opens. An edit in Supabase appears after reopening the category (or relaunching
+  for Home). There is no pull-to-refresh or realtime subscription.
+- Expo Go on a phone cannot reach 127.0.0.1. Use a hosted Supabase project, or the computer's LAN address,
+  in EXPO_PUBLIC_SUPABASE_URL.

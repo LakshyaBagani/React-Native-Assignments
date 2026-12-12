@@ -1,8 +1,8 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/constants/theme';
-import { catalogImages } from '@/data/catalog-images';
-import type { Product } from '@/data/products';
+import type { Product } from '@/types/product';
+import { formatPrice } from '@/utils/catalogue';
 
 type ProductCardProps = {
   product: Product;
@@ -13,13 +13,19 @@ export default function ProductCard({ product, onAdd }: ProductCardProps) {
   return (
     <View style={styles.card}>
       <View style={styles.cover}>
-        <Image source={catalogImages[product.image]} style={styles.image} resizeMode="cover" />
+        {/* The lime cover stays visible if the image URL is slow or fails to load. */}
+        <Image
+          source={{ uri: product.image }}
+          style={styles.image}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
       </View>
       <View style={styles.details}>
         <Text style={styles.name} numberOfLines={2}>{product.name}</Text>
         <Text style={styles.quantity}>{product.quantity}</Text>
         <View style={styles.footer}>
-          <Text style={styles.price}>₹{product.price}</Text>
+          <Text style={styles.price}>{formatPrice(product.price)}</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Add ${product.name}`}
