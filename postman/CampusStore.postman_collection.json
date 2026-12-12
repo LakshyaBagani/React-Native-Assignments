@@ -1,0 +1,319 @@
+{
+  "info": {
+    "name": "CampusStore Data API",
+    "description": "Assignment 8. Tests the CampusStore catalogue through the Supabase Data API with the publishable key only. Reads must succeed and guest writes must be refused. Import CampusStore.postman_environment.json, fill in SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY, and run the first two folders in order. Never use a secret or service_role key here.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      { "key": "key", "value": "apikey", "type": "string" },
+      { "key": "value", "value": "{{SUPABASE_PUBLISHABLE_KEY}}", "type": "string" },
+      { "key": "in", "value": "header", "type": "string" }
+    ]
+  },
+  "item": [
+    {
+      "name": "1. Public reads",
+      "item": [
+        {
+          "name": "GET all categories",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json();",
+                  "pm.test('returns at least 5 categories', () => pm.expect(rows).to.be.an('array').with.length.at.least(5));",
+                  "pm.test('rows have id, name and an https image', () => rows.forEach((r) => {",
+                  "  pm.expect(r).to.have.all.keys('id', 'name', 'image');",
+                  "  pm.expect(r.image).to.match(/^https:\\/\\//);",
+                  "}));",
+                  "const stationery = rows.find((r) => r.name === 'Stationery');",
+                  "pm.test('Stationery exists', () => pm.expect(stationery).to.be.an('object'));",
+                  "pm.collectionVariables.set('STATIONERY_ID', stationery.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{SUPABASE_URL}}/rest/v1/category?select=id,name,image&order=id.asc",
+              "host": ["{{SUPABASE_URL}}"],
+              "path": ["rest", "v1", "category"],
+              "query": [
+                { "key": "select", "value": "id,name,image" },
+                { "key": "order", "value": "id.asc" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET all products",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json();",
+                  "pm.test('returns at least 15 products', () => pm.expect(rows).to.be.an('array').with.length.at.least(15));",
+                  "pm.test('prices are numbers and images are https', () => rows.forEach((r) => {",
+                  "  pm.expect(r.price).to.be.a('number').and.at.least(0);",
+                  "  pm.expect(r.image).to.match(/^https:\\/\\//);",
+                  "}));",
+                  "const pad = rows.find((r) => r.name === 'Sticky Note Pad');",
+                  "pm.test('Sticky Note Pad exists', () => pm.expect(pad).to.be.an('object'));",
+                  "pm.collectionVariables.set('PRODUCT_ID', pad.id);",
+                  "pm.collectionVariables.set('PRODUCT_PRICE', pad.price);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{SUPABASE_URL}}/rest/v1/products?select=id,name,category_id,quantity,price,image&order=id.asc",
+              "host": ["{{SUPABASE_URL}}"],
+              "path": ["rest", "v1", "products"],
+              "query": [
+                { "key": "select", "value": "id,name,category_id,quantity,price,image" },
+                { "key": "order", "value": "id.asc" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET products in Stationery by category_id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json();",
+                  "const id = Number(pm.collectionVariables.get('STATIONERY_ID'));",
+                  "pm.test('returns the 5 Stationery products', () => pm.expect(rows).to.have.length(5));",
+                  "pm.test('every row has the requested category_id', () => rows.forEach((r) => pm.expect(r.category_id).to.eql(id)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{SUPABASE_URL}}/rest/v1/products?select=id,name,category_id,price&category_id=eq.{{STATIONERY_ID}}&order=name.asc",
+              "host": ["{{SUPABASE_URL}}"],
+              "path": ["rest", "v1", "products"],
+              "query": [
+                { "key": "select", "value": "id,name,category_id,price" },
+                { "key": "category_id", "value": "eq.{{STATIONERY_ID}}" },
+                { "key": "order", "value": "name.asc" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET products under ₹100, cheapest first",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json();",
+                  "pm.test('returns some products', () => pm.expect(rows).to.not.be.empty);",
+                  "pm.test('every price is below 100', () => rows.forEach((r) => pm.expect(r.price).to.be.below(100)));",
+                  "pm.test('sorted by ascending price', () => rows.forEach((r, i) => { if (i) pm.expect(r.price).to.be.at.least(rows[i - 1].price); }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{SUPABASE_URL}}/rest/v1/products?select=id,name,price&price=lt.100&order=price.asc",
+              "host": ["{{SUPABASE_URL}}"],
+              "path": ["rest", "v1", "products"],
+              "query": [
+                { "key": "select", "value": "id,name,price" },
+                { "key": "price", "value": "lt.100" },
+                { "key": "order", "value": "price.asc" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Guest writes are denied",
+      "item": [
+        {
+          "name": "PATCH a price to its current value (no-op) is denied",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('refused with 401 or 403', () => pm.expect(pm.response.code).to.be.oneOf([401, 403]));",
+                  "pm.test('Postgres reports permission denied (42501)', () => pm.expect(pm.response.json().code).to.eql('42501'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Prefer", "value": "return=representation" }
+            ],
+            "body": { "mode": "raw", "raw": "{ \"price\": {{PRODUCT_PRICE}} }" },
+            "url": {
+              "raw": "{{SUPABASE_URL}}/rest/v1/products?id=eq.{{PRODUCT_ID}}",
+              "host": ["{{SUPABASE_URL}}"],
+              "path": ["rest", "v1", "products"],
+              "query": [{ "key": "id", "value": "eq.{{PRODUCT_ID}}" }]
+            }
+          }
+        },
+        {
+          "name": "POST a new product is denied",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('refused with 401 or 403', () => pm.expect(pm.response.code).to.be.oneOf([401, 403]));",
+                  "pm.test('Postgres reports permission denied (42501)', () => pm.expect(pm.response.json().code).to.eql('42501'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Prefer", "value": "return=representation" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"name\": \"Guest test item\", \"category_id\": {{STATIONERY_ID}}, \"quantity\": \"1 unit\", \"price\": 1, \"image\": \"https://example.com/item.png\" }"
+            },
+            "url": {
+              "raw": "{{SUPABASE_URL}}/rest/v1/products",
+              "host": ["{{SUPABASE_URL}}"],
+              "path": ["rest", "v1", "products"]
+            }
+          }
+        },
+        {
+          "name": "DELETE a product is denied",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('refused with 401 or 403', () => pm.expect(pm.response.code).to.be.oneOf([401, 403]));",
+                  "pm.test('Postgres reports permission denied (42501)', () => pm.expect(pm.response.json().code).to.eql('42501'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{SUPABASE_URL}}/rest/v1/products?id=eq.{{PRODUCT_ID}}",
+              "host": ["{{SUPABASE_URL}}"],
+              "path": ["rest", "v1", "products"],
+              "query": [{ "key": "id", "value": "eq.{{PRODUCT_ID}}" }]
+            }
+          }
+        },
+        {
+          "name": "GET the product again: unchanged",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json();",
+                  "pm.test('product still exists', () => pm.expect(rows).to.have.length(1));",
+                  "pm.test('price is unchanged', () => pm.expect(rows[0].price).to.eql(Number(pm.collectionVariables.get('PRODUCT_PRICE'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{SUPABASE_URL}}/rest/v1/products?select=id,name,price&id=eq.{{PRODUCT_ID}}",
+              "host": ["{{SUPABASE_URL}}"],
+              "path": ["rest", "v1", "products"],
+              "query": [
+                { "key": "select", "value": "id,name,price" },
+                { "key": "id", "value": "eq.{{PRODUCT_ID}}" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Availability check",
+      "description": "Run alone. Set EXPECTED_MUG_ROWS to 0 after hiding Steel Travel Mug (is_available = false) in the Table Editor, and back to 1 after restoring it.",
+      "item": [
+        {
+          "name": "GET Steel Travel Mug",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const expected = Number(pm.environment.get('EXPECTED_MUG_ROWS') ?? 1);",
+                  "pm.test(`returns ${expected} row(s)`, () => pm.expect(pm.response.json()).to.have.length(expected));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{SUPABASE_URL}}/rest/v1/products?select=id,name,is_available&name=eq.Steel%20Travel%20Mug",
+              "host": ["{{SUPABASE_URL}}"],
+              "path": ["rest", "v1", "products"],
+              "query": [
+                { "key": "select", "value": "id,name,is_available" },
+                { "key": "name", "value": "eq.Steel%20Travel%20Mug" }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "STATIONERY_ID", "value": "" },
+    { "key": "PRODUCT_ID", "value": "" },
+    { "key": "PRODUCT_PRICE", "value": "" }
+  ]
+}

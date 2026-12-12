@@ -31,6 +31,7 @@ Each tag points to the app, screenshots and demo for that assignment.
 | [Assignment 5](https://github.com/LakshyaBagani/React-Native-Assignments/tree/assignment-5) | Replaced the product ScrollView with a two-column FlatList, item count and empty state. | [Product grid](submissions/assignment-5/catalog.png) · [Empty shelf](submissions/assignment-5/empty.png) | [Video](submissions/assignment-5/demo.mp4) |
 | [Assignment 6](https://github.com/LakshyaBagani/React-Native-Assignments/tree/assignment-6) | Added the Supabase schema: `category` and `products` with identity keys, a restricting foreign key, price and HTTPS checks, and RLS on both tables. The app still uses its local arrays. | [Schema](submissions/assignment-6/schema.png) · [Constraint test](submissions/assignment-6/constraints.png) | [Video](submissions/assignment-6/demo.mp4) |
 | [Assignment 7](https://github.com/LakshyaBagani/React-Native-Assignments/tree/assignment-7) | Seeded 5 campus categories and 15 products by SQL, added Laundry Basket by hand in the Table Editor, and wrote the query exercises, including a one-row image update. | [Catalogue](submissions/assignment-7/catalogue.png) · [Per-category counts](submissions/assignment-7/queries.png) | [Video](submissions/assignment-7/demo.mp4) |
+| [Assignment 8](https://github.com/LakshyaBagani/React-Native-Assignments/tree/assignment-8) | Made the catalogue read-only over the Data API: SELECT-only grants for `anon` and `authenticated` plus two read policies. A Postman collection checks reads and confirms guest writes are refused. | [Read policies](submissions/assignment-8/policies.png) · [Denied PATCH](submissions/assignment-8/postman.png) | [Video](submissions/assignment-8/demo.mp4) |
 
 Week 3 test output is saved as text next to each milestone's screenshots, for example [schema-checks.txt](submissions/assignment-6/schema-checks.txt).
 
@@ -112,6 +113,53 @@ Four categories have an odd number of products, which exercises the product grid
 | Products per category | 5, 3, 3, 2, 3. A temporary empty category shows 0 and is rolled back. |
 | Products without a valid category | none |
 | Grid Notebook image update | `UPDATE 1`, and only that row has the new URL |
+
+## Data API security
+
+Anyone may read the catalogue, but no client may change it.
+
+### Keys
+
+The app needs two values from the Supabase dashboard, both under **Connect** or **Project Settings → API Keys**:
+
+- **Project URL**, such as `https://<project-ref>.supabase.co`. The Data API lives under `/rest/v1`.
+- **Publishable key** (`sb_publishable_…`, or the legacy `anon` key). It identifies the project, not a person, and requests made with it run as the `anon` role.
+
+The publishable key is designed to ship inside an app. Anyone can extract it from the bundle, so it grants nothing that the database doesn't already allow `anon`. The two private credentials never go in the client:
+
+- The **database password** opens a direct Postgres connection as a privileged user. That bypasses the Data API, grants and RLS entirely.
+- The **secret key** (`sb_secret_…`, or the legacy `service_role` key) maps to a role that bypasses RLS. Anyone who pulled it out of the app could rewrite prices or delete the catalogue.
+
+### Three layers
+
+[permissions.sql](database/permissions.sql) sets up each layer.
+
+| Layer | Question it answers | CampusStore setting |
+| --- | --- | --- |
+| Exposure | Can the Data API reach this table? | The `public` schema is exposed. Automatic exposure of new tables is off, so a table is reachable only through explicit grants. |
+| Privileges (`GRANT`) | Which operations may this role attempt? | `anon` and `authenticated` hold `SELECT` only on `category` and `products`. `INSERT`, `UPDATE` and `DELETE` fail with `42501 permission denied` before any row is checked. |
+| Row policies (RLS) | Which rows does an allowed query see? | RLS is on for both tables. “Public can read categories” allows every category. “Public can read available products” allows only rows with `is_available = true`. There are no write policies. |
+
+A grant without a policy returns no rows, and a policy without a grant is never reached. Studio labels these tables “custom Data API permissions” because clients can read but not write, which is the intent. The SQL Editor runs as a privileged role, so a query that works there proves nothing about client access. The client checks happen in [permission-checks.sql](database/tests/permission-checks.sql), which inspects the `anon` and `authenticated` privileges, and in Postman, which sends real requests with the publishable key.
+
+### Postman checks
+
+1. Run [database/permissions.sql](database/permissions.sql), then [database/tests/permission-checks.sql](database/tests/permission-checks.sql). Expect RLS on, two SELECT policies, and only `can_select` true.
+2. Import [the collection](postman/CampusStore.postman_collection.json) and [the environment](postman/CampusStore.postman_environment.json) into Postman. Fill in `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in your local copy only. The collection sends the key in the `apikey` header for every request.
+3. Run the folders **1. Public reads** and **2. Guest writes are denied** in order.
+
+| Request | Expected | Result |
+| --- | --- | --- |
+| `GET /rest/v1/category?select=id,name,image` | 200, 5 categories | 200 |
+| `GET /rest/v1/products?select=…` | 200, every product | 200, 16 rows |
+| `GET /rest/v1/products?category_id=eq.<Stationery id>` | 200, only Stationery | 200, 5 rows |
+| `GET /rest/v1/products?price=lt.100&order=price.asc` | 200, cheapest first | 200, 6 rows from ₹35 |
+| `PATCH /rest/v1/products?id=eq.<Sticky Note Pad id>` setting the same price | refused | 401, `42501` |
+| `POST /rest/v1/products` | refused | 401, `42501` |
+| `DELETE /rest/v1/products?id=eq.<Sticky Note Pad id>` | refused | 401, `42501` |
+| `GET` the Sticky Note Pad again | price unchanged | 200, ₹49 |
+
+All 24 assertions pass. The availability check hid Steel Travel Mug with `is_available = false`. Folder **3** then returned no rows, and after the product was restored it returned one. [postman-run.txt](submissions/assignment-8/postman-run.txt) holds the full run and redacted request/response pairs. Key values are replaced with `<redacted>` and no Postman file in the repository contains a key.
 
 The same files run against a local Supabase stack. With Docker running, `npx supabase start` starts the project in [supabase/](supabase/), and `psql` can apply each file to the local database it prints.
 

@@ -1,0 +1,310 @@
+# Assignment 8 test evidence: Data API permissions
+# Local Supabase project, captured 2026-12-12T16:34Z
+# Requests use only the publishable key in the apikey header. Key values are redacted.
+
+## 1. Grants, policies and RLS (database/tests/permission-checks.sql)
+ table_name | rls_enabled 
+------------+-------------
+ category   | t
+ products   | t
+(2 rows)
+
+ tablename |             policyname             |  cmd   |        roles         | using_expression 
+-----------+------------------------------------+--------+----------------------+------------------
+ category  | Public can read categories         | SELECT | {anon,authenticated} | true
+ products  | Public can read available products | SELECT | {anon,authenticated} | is_available
+(2 rows)
+
+   role_name   |   table_name    | can_select | can_insert | can_update | can_delete | can_truncate 
+---------------+-----------------+------------+------------+------------+------------+--------------
+ anon          | public.category | t          | f          | f          | f          | f
+ anon          | public.products | t          | f          | f          | f          | f
+ authenticated | public.category | t          | f          | f          | f          | f
+ authenticated | public.products | t          | f          | f          | f          | f
+(4 rows)
+
+    grantee    | table_name | privileges 
+---------------+------------+------------
+ anon          | category   | SELECT
+ anon          | products   | SELECT
+ authenticated | category   | SELECT
+ authenticated | products   | SELECT
+(4 rows)
+
+ all_products | available_products 
+--------------+--------------------
+           16 |                 16
+(1 row)
+
+## 2. Postman collection run with Newman: public reads and guest writes
+newman
+
+CampusStore Data API
+
+❏ 1. Public reads
+↳ GET all categories
+  GET http://127.0.0.1:54321/rest/v1/category?select=id,name,image&order=id.asc [200 OK, 1.36kB, 11ms]
+  ✓  returns 200
+  ✓  returns at least 5 categories
+  ✓  rows have id, name and an https image
+  ✓  Stationery exists
+
+↳ GET all products
+  GET http://127.0.0.1:54321/rest/v1/products?select=id,name,category_id,quantity,price,image&order=id.asc [200 OK, 4.39kB, 3ms]
+  ✓  returns 200
+  ✓  returns at least 15 products
+  ✓  prices are numbers and images are https
+  ✓  Sticky Note Pad exists
+
+↳ GET products in Stationery by category_id
+  GET http://127.0.0.1:54321/rest/v1/products?select=id,name,category_id,price&category_id=eq.21&order=name.asc [200 OK, 807B, 2ms]
+  ✓  returns 200
+  ✓  returns the 5 Stationery products
+  ✓  every row has the requested category_id
+
+↳ GET products under ₹100, cheapest first
+  GET http://127.0.0.1:54321/rest/v1/products?select=id,name,price&price=lt.100&order=price.asc [200 OK, 762B, 2ms]
+  ✓  returns 200
+  ✓  returns some products
+  ✓  every price is below 100
+  ✓  sorted by ascending price
+
+❏ 2. Guest writes are denied
+↳ PATCH a price to its current value (no-op) is denied
+  PATCH http://127.0.0.1:54321/rest/v1/products?id=eq.27 [401 Unauthorized, 534B, 3ms]
+  ✓  refused with 401 or 403
+  ✓  Postgres reports permission denied (42501)
+
+↳ POST a new product is denied
+  POST http://127.0.0.1:54321/rest/v1/products [401 Unauthorized, 534B, 4ms]
+  ✓  refused with 401 or 403
+  ✓  Postgres reports permission denied (42501)
+
+↳ DELETE a product is denied
+  DELETE http://127.0.0.1:54321/rest/v1/products?id=eq.27 [401 Unauthorized, 534B, 3ms]
+  ✓  refused with 401 or 403
+  ✓  Postgres reports permission denied (42501)
+
+↳ GET the product again: unchanged
+  GET http://127.0.0.1:54321/rest/v1/products?select=id,name,price&id=eq.27 [200 OK, 462B, 3ms]
+  ✓  returns 200
+  ✓  product still exists
+  ✓  price is unchanged
+
+┌─────────────────────────┬─────────────────┬─────────────────┐
+│                         │        executed │          failed │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│              iterations │               1 │               0 │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│                requests │               8 │               0 │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│            test-scripts │               8 │               0 │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│      prerequest-scripts │               0 │               0 │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│              assertions │              24 │               0 │
+├─────────────────────────┴─────────────────┴─────────────────┤
+│ total run duration: 125ms                                   │
+├─────────────────────────────────────────────────────────────┤
+│ total data received: 6.17kB (approx)                        │
+├─────────────────────────────────────────────────────────────┤
+│ average response time: 3ms [min: 2ms, max: 11ms, s.d.: 2ms] │
+└─────────────────────────────────────────────────────────────┘
+
+## 3. Hidden products disappear from public reads
+# Admin step (SQL Editor): hide Steel Travel Mug
+ id |       name       | is_available 
+----+------------------+--------------
+ 37 | Steel Travel Mug | f
+(1 row)
+
+UPDATE 1
+newman
+
+CampusStore Data API
+
+❏ 3. Availability check
+↳ GET Steel Travel Mug
+  GET http://127.0.0.1:54321/rest/v1/products?select=id,name,is_available&name=eq.Steel%20Travel%20Mug [200 OK, 438B, 12ms]
+  ✓  returns 200
+  ✓  returns 0 row(s)
+
+┌─────────────────────────┬──────────────────┬──────────────────┐
+│                         │         executed │           failed │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│              iterations │                1 │                0 │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│                requests │                1 │                0 │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│            test-scripts │                1 │                0 │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│      prerequest-scripts │                0 │                0 │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│              assertions │                2 │                0 │
+├─────────────────────────┴──────────────────┴──────────────────┤
+│ total run duration: 32ms                                      │
+├───────────────────────────────────────────────────────────────┤
+│ total data received: 2B (approx)                              │
+├───────────────────────────────────────────────────────────────┤
+│ average response time: 12ms [min: 12ms, max: 12ms, s.d.: 0µs] │
+└───────────────────────────────────────────────────────────────┘
+# Admin step (SQL Editor): restore Steel Travel Mug
+ id |       name       | is_available 
+----+------------------+--------------
+ 37 | Steel Travel Mug | t
+(1 row)
+
+UPDATE 1
+newman
+
+CampusStore Data API
+
+❏ 3. Availability check
+↳ GET Steel Travel Mug
+  GET http://127.0.0.1:54321/rest/v1/products?select=id,name,is_available&name=eq.Steel%20Travel%20Mug [200 OK, 496B, 13ms]
+  ✓  returns 200
+  ✓  returns 1 row(s)
+
+┌─────────────────────────┬──────────────────┬──────────────────┐
+│                         │         executed │           failed │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│              iterations │                1 │                0 │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│                requests │                1 │                0 │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│            test-scripts │                1 │                0 │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│      prerequest-scripts │                0 │                0 │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│              assertions │                2 │                0 │
+├─────────────────────────┴──────────────────┴──────────────────┤
+│ total run duration: 31ms                                      │
+├───────────────────────────────────────────────────────────────┤
+│ total data received: 57B (approx)                             │
+├───────────────────────────────────────────────────────────────┤
+│ average response time: 13ms [min: 13ms, max: 13ms, s.d.: 0µs] │
+└───────────────────────────────────────────────────────────────┘
+
+## 4. Redacted request and response samples
+> GET {{SUPABASE_URL}}/rest/v1/category?select=id,name&order=id.asc
+> apikey: sb_publishable_<redacted>
+< 200 OK
+< [
+<   {
+<     "id": 21,
+<     "name": "Stationery"
+<   },
+<   {
+<     "id": 22,
+<     "name": "Study snacks"
+<   },
+<   {
+<     "id": 23,
+<     "name": "Study gear"
+<   },
+<   {
+<     "id": 24,
+<     "name": "Drinkware"
+<   },
+<   {
+<     "id": 25,
+<     "name": "Room essentials"
+<   }
+< ]
+
+> GET {{SUPABASE_URL}}/rest/v1/products?select=id,name,category_id,price&category_id=eq.21&order=name.asc
+> apikey: sb_publishable_<redacted>
+< 200 OK
+< [
+<   {
+<     "id": 28,
+<     "name": "Colour Pencil Set",
+<     "category_id": 21,
+<     "price": 89
+<   },
+<   {
+<     "id": 26,
+<     "name": "Four-Colour Ballpoint Pen",
+<     "category_id": 21,
+<     "price": 45
+<   },
+<   {
+<     "id": 29,
+<     "name": "Grid Notebook",
+<     "category_id": 21,
+<     "price": 149
+<   },
+<   {
+<     "id": 30,
+<     "name": "Lecture Notebook",
+<     "category_id": 21,
+<     "price": 129
+<   },
+<   {
+<     "id": 27,
+<     "name": "Sticky Note Pad",
+<     "category_id": 21,
+<     "price": 49
+<   }
+< ]
+
+> GET {{SUPABASE_URL}}/rest/v1/products?select=id,name,price&price=lt.100&order=price.asc
+> apikey: sb_publishable_<redacted>
+< 200 OK
+< [
+<   {
+<     "id": 31,
+<     "name": "Oat Granola Bar",
+<     "price": 35
+<   },
+<   {
+<     "id": 26,
+<     "name": "Four-Colour Ballpoint Pen",
+<     "price": 45
+<   },
+<   {
+<     "id": 27,
+<     "name": "Sticky Note Pad",
+<     "price": 49
+<   },
+<   {
+<     "id": 32,
+<     "name": "Dark Chocolate Squares",
+<     "price": 65
+<   },
+<   {
+<     "id": 33,
+<     "name": "Roasted Almonds",
+<     "price": 79
+<   },
+<   {
+<     "id": 28,
+<     "name": "Colour Pencil Set",
+<     "price": 89
+<   }
+< ]
+
+> PATCH {{SUPABASE_URL}}/rest/v1/products?id=eq.27
+> apikey: sb_publishable_<redacted>
+> Content-Type: application/json
+> Prefer: return=representation
+> {"price":49}
+< 401 Unauthorized
+< {
+<   "code": "42501",
+<   "details": null,
+<   "hint": "Grant the required privileges to the current role with: GRANT UPDATE ON public.products TO anon;",
+<   "message": "permission denied for table products"
+< }
+
+> GET {{SUPABASE_URL}}/rest/v1/products?select=id,name,price&id=eq.27
+> apikey: sb_publishable_<redacted>
+< 200 OK
+< [
+<   {
+<     "id": 27,
+<     "name": "Sticky Note Pad",
+<     "price": 49
+<   }
+< ]
+
